@@ -58,9 +58,13 @@
     },
     set(key, value) { try { localStorage.setItem("reader." + key, JSON.stringify(value)); } catch {} },
   };
+  // The text size when the reader has not chosen one: the frame's 20/32, or one step down (18/29)
+  // on a smaller laptop's screen (a window under 900 tall or under 1280 wide).
+  const autoSize = () => (innerHeight < 900 || innerWidth < 1280 ? 1 : 2);
+  const sizeChosen = () => !!params.get("size") || store.get("size", null) !== null;
   const state = {
-    // The layout: the reader's own choice if they made one, otherwise what suits the piece.
-    sizeIndex: params.get("size") ? Math.max(0, Math.min(4, Number(params.get("size")))) : store.get("size", 2),
+    // The layout: the reader's own choice if they made one, otherwise what suits the window.
+    sizeIndex: params.get("size") ? Math.max(0, Math.min(4, Number(params.get("size")))) : store.get("size", autoSize()),
     scape: store.get("scape", "moving"),
     theme: params.get("theme") || store.get("theme", "window"),
     // Where the reader is: a character in the text, not a page number.
@@ -1160,12 +1164,12 @@
     floatie.classList.toggle("selecting", on);
     floatie.querySelectorAll(".face-rest").forEach((f) => { f.inert = on; });
     floatie.querySelectorAll(".face-sel").forEach((f) => { f.inert = !on; });
-    const H = innerHeight, tall = on ? 176 + 12 + 60 : 60 + 12 + 160;
+    const H = innerHeight, tall = on ? 176 + 12 + 60 : 160 + 12 + 60;
     let top = (H - tall) / 2;
-    // With something selected (Figma, Frames 73 and 74, 2472:4845 and 2472:4948): its middle is
-    // level with the selection's first line, but it keeps 48 inside the plate's top and its foot.
-    // So beside the first line of a page it sits at the top stop, beside the last at the bottom one.
-    if (on && selBoxes.length) top = page.getBoundingClientRect().top + selBoxes[0].top + selBoxes[0].line / 2 - tall / 2;
+    // With something selected: its first colour (74 down: 20, the pen's 24, 20, half its own 20)
+    // is level with the selection's first line, but it keeps 48 inside the plate's top and its
+    // foot (Figma, Frames 73 and 74, 2472:4845 and 2472:4948).
+    if (on && selBoxes.length) top = page.getBoundingClientRect().top + selBoxes[0].top + selBoxes[0].line / 2 - 74;
     const pl = plateEl.getBoundingClientRect();
     const lo = Math.max(16, pl.top + 48), hi = Math.max(lo, Math.min(H - 16, pl.bottom - 48) - tall);
     floatie.style.top = Math.round(Math.max(lo, Math.min(hi, top))) + "px";
@@ -1473,7 +1477,7 @@
   // leaves. It does not move or tilt. (The glass under the pill follows it, glass.js.) Not where
   // less motion is asked for.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    floatie.querySelectorAll(".floatie-pill").forEach((el) => {
+    document.querySelectorAll(".floatie-pill").forEach((el) => {
       el.addEventListener("pointerenter", (e) => {
         if (e.pointerType !== "mouse") return;
         el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 120ms cubic-bezier(.34, 1.4, .64, 1)";
@@ -1516,7 +1520,8 @@
   let resizeTimer = 0;
   addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => keepPlace(() => {}), 80);
+    // (A size the reader did not choose follows the window.)
+    resizeTimer = setTimeout(() => keepPlace(() => { if (!sizeChosen()) state.sizeIndex = autoSize(); }), 80);
   });
 
   async function start() {

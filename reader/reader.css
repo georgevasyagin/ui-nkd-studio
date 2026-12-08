@@ -83,9 +83,9 @@ html, body {
 
 /* The floatie (Figma, Frames 66 and 71): two pills 60 wide and 12 apart, 16 to the left of the
    plate. Each is liquid glass (glass.js draws it under the page and cuts the pill's outline); over
-   it, black from 20% at the top to 1% three quarters down. At rest: the bookmark (60 tall) over the
-   tools (160). With something selected: the pen and its colours (176) over the bin (60), the pen
-   level with the selection's first line. Each pill holds both faces and shows one. */
+   it, black from 20% at the top to 1% three quarters down. At rest: the tools (160) over the
+   bookmark (60). With something selected: the pen and its colours (176) over the bin (60), the
+   first colour level with the selection's first line. Each pill holds both faces and shows one. */
 .floatie { position: absolute; display: none; flex-direction: column; gap: 12px; width: 60px;
   transition: left 420ms cubic-bezier(.22, 1, .36, 1), top 320ms cubic-bezier(.22, 1, .36, 1); }
 .theme-window.has-floatie .floatie { display: flex; }
@@ -95,17 +95,17 @@ html, body {
   /* (The slow one is the pill coming towards the pointer: reader.js.) */
   transition: height 320ms cubic-bezier(.22, 1, .36, 1), transform 900ms cubic-bezier(.22, 1, .36, 1);
 }
-.floatie-a { height: 60px; }
-.floatie-b { height: 160px; }
+.floatie-a { height: 160px; }
+.floatie-b { height: 60px; }
 .floatie.selecting .floatie-a { height: 176px; }
 .floatie.selecting .floatie-b { height: 60px; }
 .floatie-face {
   position: absolute; left: 0; top: 0; width: 100%; display: flex; flex-direction: column; align-items: center;
   transition: opacity 180ms ease;
 }
-.floatie-a .face-rest, .floatie-b .face-sel { padding: 18px 0; }
+.floatie-b .floatie-face { padding: 18px 0; }
 .floatie-a .face-sel { padding: 20px 0; gap: 20px; }
-.floatie-b .face-rest { padding: 20px 0; gap: 24px; }
+.floatie-a .face-rest { padding: 20px 0; gap: 24px; }
 .floatie .face-sel, .floatie.selecting .face-rest { opacity: 0; pointer-events: none; }
 .floatie.selecting .face-sel { opacity: 1; pointer-events: auto; transition-delay: 100ms; }
 .floatie:not(.selecting) .face-rest { transition-delay: 100ms; }
@@ -190,12 +190,11 @@ html, body {
    growing to 3) and darker (black, none to 20%, over the last 231), so the ruler reads and the eye
    stays on the page. The blur's growth is its mask; the tint is a layer over it. */
 .edge-shade { display: none; position: absolute; top: 0; right: 0; bottom: 0; width: 231px; pointer-events: none; }
-/* It shows only while the pointer is on the progress bar: a tint, no blur. */
-.edge-shade::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease; }
+/* Always there: a tint, no blur. (Earlier it showed only with the pointer on the progress bar, at 20%.) */
+.edge-shade::after { content: ""; position: absolute; inset: 0; }
 /* (The tint is the theme's: Window's is #1B0302, the darkest of the wall's reds.) */
-.edge-shade::after { background: linear-gradient(90deg, rgb(var(--edge-tint, 0 0 0) / 0), rgb(var(--edge-tint, 0 0 0) / 0.2)); }
+.edge-shade::after { background: linear-gradient(90deg, rgb(var(--edge-tint, 0 0 0) / 0), rgb(var(--edge-tint, 0 0 0) / 0.16)); }
 .theme-window { --edge-tint: 27 3 2; }
-.stage:has(.progress.over) .edge-shade::after { opacity: 1; }
 .theme-window .edge-shade { display: block; }
 
 /* With WebGL, the scape is drawn by glass.js into a canvas, glass and all; the video is its source. */

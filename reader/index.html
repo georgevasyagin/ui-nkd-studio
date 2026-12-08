@@ -19,14 +19,20 @@
     <div class="edge-shade" aria-hidden="true"></div>
     <div class="plate" aria-hidden="true"></div>
 
-    <!-- The floatie (Window theme; Figma, Frames 66 and 71): two glass pills beside the plate. At
-         rest: the bookmark, and the tools (pointer, pen, notes). With something selected: the pen
-         and its three colours, level with the selection, and the bin. Each pill has both faces. -->
+    <!-- The floatie (Window theme; Figma, Frames 66 and 71): two glass pills to the left of the
+         plate. At rest: the tools (pointer, pen, notes) over the bookmark. With something selected:
+         the pen and its three colours, level with the selection, over the bin. Each pill has both faces. -->
     <div class="floatie" role="toolbar" aria-label="Reading tools">
       <div class="floatie-pill floatie-a">
         <div class="floatie-face face-rest">
-          <button class="floatie-bookmark" type="button" aria-label="Bookmark this place" aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16 3C17.657 3 19 4.343 19 6V18C19 18.285 18.924 18.563 18.775 18.806C18.151 19.815 16.702 19.745 15.711 19.435C15.262 19.296 14.836 19.093 14.445 18.832L12 17.202L9.555 18.832C9.164 19.093 8.738 19.296 8.289 19.435C7.298 19.745 5.849 19.815 5.225 18.806C5.076 18.563 5 18.285 5 18V6C5 4.343 6.343 3 8 3H16Z"/></svg>
+          <button class="floatie-tool" type="button" data-tool="pointer" aria-label="Select" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4.93986 8.24683C4.22359 6.49112 3.86545 5.61326 4.04648 5.06012C4.2036 4.58006 4.58006 4.2036 5.06013 4.04648C5.61327 3.86545 6.49112 4.22358 8.24684 4.93986L17.7312 8.80915C19.0175 9.3339 19.6606 9.59628 19.8625 9.97881C20.0378 10.3109 20.0459 10.7064 19.8844 11.0454C19.6983 11.4359 19.0664 11.7244 17.8027 12.3014L15.7477 13.2397C15.1105 13.5306 14.7919 13.6761 14.519 13.8804C14.2769 14.0617 14.0619 14.2766 13.8807 14.5187C13.6764 14.7917 13.5309 15.1103 13.2399 15.7474L12.3014 17.8028C11.7244 19.0665 11.4359 19.6983 11.0454 19.8844C10.7064 20.0459 10.311 20.0378 9.97884 19.8625C9.59631 19.6606 9.33394 19.0175 8.8092 17.7312L4.93986 8.24683Z" fill="currentColor"/></svg>
+          </button>
+          <button class="floatie-tool" type="button" data-tool="pen" aria-label="Highlight" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20L18 10C19.1046 8.89543 19.1046 7.10457 18 6C16.8954 4.89543 15.1046 4.89543 14 6L4 16V20H8ZM8 20H18" fill="currentColor" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="floatie-note" type="button" aria-label="Notes (not yet)" title="Notes: not yet" aria-disabled="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20H13V15C13 13.8954 13.8954 13 15 13H20V8C20 5.79086 18.2091 4 16 4H8C5.79086 4 4 5.79086 4 8V16C4 18.2091 5.79086 20 8 20Z" fill="currentColor"/><path d="M13 20L20 13H15C13.8954 13 13 13.8954 13 15V20Z" fill="currentColor" fill-opacity="0.5"/></svg>
           </button>
         </div>
         <div class="floatie-face face-sel">
@@ -42,14 +48,8 @@
       </div>
       <div class="floatie-pill floatie-b">
         <div class="floatie-face face-rest">
-          <button class="floatie-tool" type="button" data-tool="pointer" aria-label="Select" aria-pressed="true">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4.93986 8.24683C4.22359 6.49112 3.86545 5.61326 4.04648 5.06012C4.2036 4.58006 4.58006 4.2036 5.06013 4.04648C5.61327 3.86545 6.49112 4.22358 8.24684 4.93986L17.7312 8.80915C19.0175 9.3339 19.6606 9.59628 19.8625 9.97881C20.0378 10.3109 20.0459 10.7064 19.8844 11.0454C19.6983 11.4359 19.0664 11.7244 17.8027 12.3014L15.7477 13.2397C15.1105 13.5306 14.7919 13.6761 14.519 13.8804C14.2769 14.0617 14.0619 14.2766 13.8807 14.5187C13.6764 14.7917 13.5309 15.1103 13.2399 15.7474L12.3014 17.8028C11.7244 19.0665 11.4359 19.6983 11.0454 19.8844C10.7064 20.0459 10.311 20.0378 9.97884 19.8625C9.59631 19.6606 9.33394 19.0175 8.8092 17.7312L4.93986 8.24683Z" fill="currentColor"/></svg>
-          </button>
-          <button class="floatie-tool" type="button" data-tool="pen" aria-label="Highlight" aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20L18 10C19.1046 8.89543 19.1046 7.10457 18 6C16.8954 4.89543 15.1046 4.89543 14 6L4 16V20H8ZM8 20H18" fill="currentColor" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="floatie-note" type="button" aria-label="Notes (not yet)" title="Notes: not yet" aria-disabled="true">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20H13V15C13 13.8954 13.8954 13 15 13H20V8C20 5.79086 18.2091 4 16 4H8C5.79086 4 4 5.79086 4 8V16C4 18.2091 5.79086 20 8 20Z" fill="currentColor"/><path d="M13 20L20 13H15C13.8954 13 13 13.8954 13 15V20Z" fill="currentColor" fill-opacity="0.5"/></svg>
+          <button class="floatie-bookmark" type="button" aria-label="Bookmark this place" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16 3C17.657 3 19 4.343 19 6V18C19 18.285 18.924 18.563 18.775 18.806C18.151 19.815 16.702 19.745 15.711 19.435C15.262 19.296 14.836 19.093 14.445 18.832L12 17.202L9.555 18.832C9.164 19.093 8.738 19.296 8.289 19.435C7.298 19.745 5.849 19.815 5.225 18.806C5.076 18.563 5 18.285 5 18V6C5 4.343 6.343 3 8 3H16Z"/></svg>
           </button>
         </div>
         <div class="floatie-face face-sel">

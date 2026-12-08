@@ -53,6 +53,7 @@
     uniform float uGlass[7];   // the plate's glass
     uniform vec4 uPill;        // the floatie's first pill, as uPlate; no width when it is not showing
     uniform vec4 uPill2;       // its second pill
+    uniform vec4 uPill3;       // the bookmark's pill, right of the plate
     uniform float uPillGlass[7];
     // Our own liquid glass (visual-system, platforms/web/materials/liquid-glass), for the floatie.
     uniform float uLiquid;     // 1: the floatie is liquid glass, not Figma's
@@ -255,6 +256,13 @@
           color = mix(color, g.rgb, g.a);
         }
       }
+      if (uPill3.z > 0.0) {
+        if (uLiquid > 0.5) color = liquid(position, color, uPill3);
+        else {
+          g = glassAt(position, uPill3, uPill3.z, uPillGlass, false);
+          color = mix(color, g.rgb, g.a);
+        }
+      }
       gl_FragColor = vec4(color, 1.0);
     }`;
 
@@ -334,7 +342,7 @@
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   const u = {};
-  ["uVideo", "uBlur", "uView", "uScale", "uVideoSize", "uFocus", "uPlate", "uPlate2", "uRadius", "uGlass", "uPill", "uPill2", "uPillGlass", "uLiquid", "uLDark", "uL"]
+  ["uVideo", "uBlur", "uView", "uScale", "uVideoSize", "uFocus", "uPlate", "uPlate2", "uRadius", "uGlass", "uPill", "uPill2", "uPill3", "uPillGlass", "uLiquid", "uLDark", "uL"]
     .forEach((n) => { u[n] = gl.getUniformLocation(program, n); });
   gl.uniform1i(u.uVideo, 0);
   gl.uniform1i(u.uBlur, 1);
@@ -462,10 +470,14 @@
       const videoW = source === still ? still.naturalWidth : video.videoWidth;
       const videoH = source === still ? still.naturalHeight : video.videoHeight;
       const none = { left: 0, top: 0, width: 0, height: 0 };
-      const f = pills[0] ? pills[0].getBoundingClientRect() : none, f2 = pills[1] ? pills[1].getBoundingClientRect() : none;
-      if (pills[0]) clipPill(pills[0], f);
-      if (pills[1]) clipPill(pills[1], f2);
-      if (f.width > 0 && pillNeedsBlur()) frostPasses(w, h, videoW, videoH, focus);
+      // (A pill with no height, the colours' at rest, is not drawn.)
+      const [f, f2, f3] = [0, 1, 2].map((i) => {
+        const r = pills[i] ? pills[i].getBoundingClientRect() : none;
+        if (r.height < 1) return none;
+        clipPill(pills[i], r);
+        return r;
+      });
+      if ((f.width > 0 || f2.width > 0 || f3.width > 0) && pillNeedsBlur()) frostPasses(w, h, videoW, videoH, focus);
       gl.viewport(0, 0, pw, ph);
       gl.uniform2f(u.uFocus, focus[0], focus[1]);
       const r = plate.getBoundingClientRect();
@@ -480,6 +492,7 @@
       // The floatie is a pill: its half width is its radius. Nothing when it is not showing.
       gl.uniform4f(u.uPill, f.left + f.width / 2, f.top + f.height / 2, f.width / 2, f.height / 2);
       gl.uniform4f(u.uPill2, f2.left + f2.width / 2, f2.top + f2.height / 2, f2.width / 2, f2.height / 2);
+      gl.uniform4f(u.uPill3, f3.left + f3.width / 2, f3.top + f3.height / 2, f3.width / 2, f3.height / 2);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (!ready) { ready = true; canvas.classList.add("ready"); }
     }
