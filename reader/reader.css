@@ -1,0 +1,512 @@
+/* The reader. Measures from Figma, Frame 49 (2295:9598), the book version of Enigma. Positions
+   that depend on the fonts' own metrics are worked out in reader.js and handed over as variables. */
+
+@font-face { font-family: "Ceramika"; font-weight: 400; src: local("SR Ceramika TRIAL Regular"), local("SRCeramikaTRIAL-Regular"); }
+@font-face { font-family: "Ceramika"; font-weight: 500; src: local("SR Ceramika TRIAL Medium"), local("SRCeramikaTRIAL-Medium"); }
+@font-face { font-family: "Ceramika"; font-weight: 700; src: local("SR Ceramika TRIAL Bold"), local("SRCeramikaTRIAL-Bold"); }
+
+:root {
+  --ink: rgba(236, 236, 236, 0.75);
+  --ink-strong: rgba(236, 236, 236, 0.92);
+  --ink-full: rgb(236, 236, 236);
+  --ink-faint: rgba(236, 236, 236, 0.35);
+  /* While a sentence is pointed at or selected: the rest of the text, and a second sentence. */
+  --ink-pale: rgba(236, 236, 236, 0.42);
+  --ink-near: rgba(236, 236, 236, 0.62);
+  --sel-fill: rgba(255, 255, 255, 0.12);
+  --corner-ink: #b1b1b1;
+  --weight: 400;
+  --page-fill: rgba(0, 0, 0, 0.85);
+  --divider: rgba(255, 255, 255, 0.07);
+  --fade: #000;
+  --select: rgba(255, 255, 255, 0.22);
+  --select-ink: #fff;
+  --float-bg: rgba(22, 22, 22, 0.72);
+  --float-ink: rgba(236, 236, 236, 0.92);
+  --float-faint: rgba(236, 236, 236, 0.35);
+  --float-hover: rgba(255, 255, 255, 0.1);
+  --serif: "Ceramika", "Iowan Old Style", "Palatino", Georgia, serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+
+  /* Set by reader.js. */
+  --size: 20px;
+  --line: 32px;
+  --title-size: 64px;
+  --title-line: 78px;
+  --col: 600px;
+  --gutter: 160px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dusk: a still picture of dunes at dusk, and the page as frosted white (Figma, Frame 57,
+   2325:9797): white at 50% over the picture blurred 80; black ink at 75%, the running text in
+   SR Ceramika Medium; the line between the columns black at 7%; page numbers Geist Mono Medium,
+   black at 35%. The glass plate and every measure are the night theme's. */
+.theme-dusk {
+  --ink: rgba(0, 0, 0, 0.75);
+  --ink-strong: rgba(0, 0, 0, 0.9);
+  --ink-full: #000;
+  --ink-faint: rgba(0, 0, 0, 0.35);
+  --ink-pale: rgba(0, 0, 0, 0.45);
+  --ink-near: rgba(0, 0, 0, 0.65);
+  --sel-fill: #fff;
+  --weight: 500;
+  --page-fill: rgba(255, 255, 255, 0.5);
+  --divider: rgba(0, 0, 0, 0.07);
+  --select: rgba(0, 0, 0, 0.14);
+  --select-ink: #000;
+  --float-bg: rgba(250, 250, 250, 0.72);
+  --float-ink: rgba(0, 0, 0, 0.85);
+  --float-faint: rgba(0, 0, 0, 0.4);
+  --float-hover: rgba(0, 0, 0, 0.06);
+}
+/* Window (Frame 63, 2343:10050): Dusk's ink on a whiter page (white at 70% over the picture
+   blurred 100), one page at a time, over a still of a window. The picture comes from Figma already
+   blurred 4 and darkened 40%, which brings the page forward. */
+.theme-window { --page-fill: rgba(255, 255, 255, 0.8); --page-blur: 40px; --ink: rgba(0, 0, 0, 0.85); --sel-fill: rgba(0, 0, 0, 0.1); }   /* (the ink set by eye; Dusk keeps 75%) */
+/* With something selected, or the highlights showing, the page is whiter (90%), softly. */
+.theme-window.marking { --page-fill: rgba(255, 255, 255, 0.9); }
+.theme-window .page { transition: left 420ms cubic-bezier(.22, 1, .36, 1), width 420ms cubic-bezier(.22, 1, .36, 1), background-color 120ms ease; }
+.theme-window .page { -webkit-backdrop-filter: blur(var(--page-blur)); backdrop-filter: blur(var(--page-blur)); }
+.theme-window .corner-bookmark { display: none; }
+
+/* The floatie (Figma, Frames 66 and 71): two pills 60 wide and 12 apart, 16 to the left of the
+   plate. Each is liquid glass (glass.js draws it under the page and cuts the pill's outline); over
+   it, black from 20% at the top to 1% three quarters down. At rest: the bookmark (60 tall) over the
+   tools (160). With something selected: the pen and its colours (176) over the bin (60), the pen
+   level with the selection's first line. Each pill holds both faces and shows one. */
+.floatie { position: absolute; display: none; flex-direction: column; gap: 12px; width: 60px;
+  transition: left 420ms cubic-bezier(.22, 1, .36, 1), top 320ms cubic-bezier(.22, 1, .36, 1); }
+.theme-window.has-floatie .floatie { display: flex; }
+.floatie-pill {
+  position: relative; width: 60px; overflow: hidden; border-radius: 30px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.01) 76.488%);
+  /* (The slow one is the pill coming towards the pointer: reader.js.) */
+  transition: height 320ms cubic-bezier(.22, 1, .36, 1), transform 900ms cubic-bezier(.22, 1, .36, 1);
+}
+.floatie-a { height: 60px; }
+.floatie-b { height: 160px; }
+.floatie.selecting .floatie-a { height: 176px; }
+.floatie.selecting .floatie-b { height: 60px; }
+.floatie-face {
+  position: absolute; left: 0; top: 0; width: 100%; display: flex; flex-direction: column; align-items: center;
+  transition: opacity 180ms ease;
+}
+.floatie-a .face-rest, .floatie-b .face-sel { padding: 18px 0; }
+.floatie-a .face-sel { padding: 20px 0; gap: 20px; }
+.floatie-b .face-rest { padding: 20px 0; gap: 24px; }
+.floatie .face-sel, .floatie.selecting .face-rest { opacity: 0; pointer-events: none; }
+.floatie.selecting .face-sel { opacity: 1; pointer-events: auto; transition-delay: 100ms; }
+.floatie:not(.selecting) .face-rest { transition-delay: 100ms; }
+.floatie button, .floatie-pen {
+  display: block; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: rgba(255, 255, 255, 0.85); transition: color 160ms ease, opacity 160ms ease;
+}
+.floatie-pen { cursor: default; }
+/* The tool in hand is full; the others wait at half. */
+.floatie-tool[aria-pressed="false"], .floatie-note { opacity: 0.5; }
+.floatie-tool[aria-pressed="false"]:hover { opacity: 0.85; }
+.floatie-note { cursor: default !important; }
+.floatie-delete:hover { color: #fff; }
+/* The bookmark is an outline until it is set. */
+.floatie-bookmark path { fill: currentColor; fill-opacity: 0; stroke: currentColor; stroke-width: 1.25; transition: fill-opacity 160ms ease; }
+.floatie-bookmark.on path { fill-opacity: 1; stroke: none; }
+/* The colours: dots 16 across with a ring 3 wide (black at 30%); the one in use is 20, no ring. */
+.swatches { display: flex; flex-direction: column; gap: 16px; }
+.floatie .swatch { position: relative; width: 20px; height: 20px; }
+.swatch::before {
+  content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.3); transition: inset 140ms ease, box-shadow 140ms ease;
+}
+.swatch[aria-checked="true"]::before { inset: 0; box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+.swatch[data-c="sand"] { --c: #EFC6C1; }
+.swatch[data-c="sage"] { --c: #B9CCA3; }
+.swatch[data-c="mauve"] { --c: #E7D991; }
+
+/* The progress bar (Figma, Section 1, 2432:4211): a ruler 20 wide, 32 from the window's right
+   edge, at its middle. A tick for each page, 16 apart (reader.js places them): 12 long in white
+   at 75%; the open page's 20 and white, the ones next to it 16. Under the pointer (Figma's own
+   pointing hand) the long tick is the page pointed at, its number beside it. */
+.progress {
+  position: fixed; display: none; right: 32px; top: 50%; width: 20px; translate: 0 -50%;
+  cursor: url("media/hand.svg") 15 4, pointer;
+}
+.theme-window .progress { display: block; }
+/* A wider place to hover than the ruler itself. */
+.progress::before { content: ""; position: absolute; inset: -16px -32px -16px -72px; }
+.progress-ticks i {
+  position: absolute; right: 0; width: 12px; height: 1px; background: rgba(255, 255, 255, 0.75);
+  transition: width 200ms cubic-bezier(.22, 1, .36, 1), background-color 200ms ease;
+}
+.progress-ticks i.mid { width: 16px; }
+.progress-ticks i.long { width: 20px; background: #fff; }
+.progress-ticks i.now { background: #fff; }
+/* Pages with highlights (and notes, to come): a ring 5 across (a 1px line inside its edge, no fill), 8 to the
+   right of its tick. Only under the pointer. */
+.progress-ticks i.marked::before {
+  content: ""; position: absolute; left: calc(100% + 8px); top: -2px; width: 5px; height: 5px; border-radius: 50%;
+  box-sizing: border-box; border: 1px solid #fff; opacity: 0; transition: opacity 180ms ease;
+}
+.progress.over .progress-ticks i.marked::before { opacity: 1; }
+/* The number of the page pointed at: Geist Mono Medium 14, white, 7 clear of the long tick. */
+.progress-label {
+  position: absolute; right: 27px; translate: 0 calc(-50% + 0.5px); display: flex; align-items: center; gap: 4px;
+  font: 500 14px/27px var(--mono); letter-spacing: 0.02em; color: #fff; white-space: nowrap;
+  opacity: 0; transition: opacity 180ms ease; pointer-events: none;
+}
+.progress.over .progress-label { opacity: 1; }
+
+.scape-still { display: none; object-position: 50% 100%; }
+.scape-still-only .scape-still { display: block; }
+.scape-still-only video.scape { visibility: hidden; }
+.scape-still-only .comfort-scape { display: none; }
+/* The window's film is placed as its still was: against the window's bottom. */
+.theme-window video.scape { object-position: 50% 100%; }
+
+/* The scape fills the window, a little right of its middle as in Enigma. */
+.scape {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54.4% 50%;
+  pointer-events: none;
+}
+
+.stage { position: fixed; inset: 0; }
+/* Window (Figma, Frame 66, "image 24"): toward the window's right edge the picture goes soft (a blur
+   growing to 3) and darker (black, none to 20%, over the last 231), so the ruler reads and the eye
+   stays on the page. The blur's growth is its mask; the tint is a layer over it. */
+.edge-shade { display: none; position: absolute; top: 0; right: 0; bottom: 0; width: 231px; pointer-events: none; }
+/* It shows only while the pointer is on the progress bar. Each layer fades by itself: a faded
+   parent would cut the blur off from the picture behind it. */
+.edge-shade::before, .edge-shade::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease; }
+/* (The tint is the theme's: Window's is #1B0302, the darkest of the wall's reds.) */
+.edge-shade::after { background: linear-gradient(90deg, rgb(var(--edge-tint, 0 0 0) / 0), rgb(var(--edge-tint, 0 0 0) / 0.2)); }
+.theme-window { --edge-tint: 27 3 2; }
+.stage:has(.progress.over) .edge-shade::before, .stage:has(.progress.over) .edge-shade::after { opacity: 1; }
+.edge-shade::before {
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000);
+}
+.theme-window .edge-shade { display: block; }
+
+/* With WebGL, the scape is drawn by glass.js into a canvas, glass and all; the video is its source. */
+.scape-glass { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 200ms ease; }
+.scape-glass.ready { opacity: 1; }
+.has-glass .scape-glass.ready ~ .stage, .has-glass .scape-glass { z-index: 0; }
+.has-glass .plate { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* The plate of glass under the page: white at 1%, a hairline of white at 4%, corners of 68.
+   Figma's glass bends the picture at its edge; on the web that is approximated by a light blur
+   (frost 4) and a lit edge from the top left (light at -45°). */
+.plate {
+  position: absolute;
+  border-radius: 68px;
+  background: rgba(236, 236, 236, 0.01);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(1.7px) saturate(1.15);
+  backdrop-filter: blur(1.7px) saturate(1.15);
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.10),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* The page: black at 85% over the picture blurred 80, corners of 56 with iOS smoothing (60%): the
+   outline is a path made by reader.js and set as the clip; the plain radius is the fallback. */
+.plate, .page { transition: left 420ms cubic-bezier(.22, 1, .36, 1), width 420ms cubic-bezier(.22, 1, .36, 1); }
+.page {
+  position: absolute;
+  border-radius: 56px;
+  overflow: hidden;
+  background: var(--page-fill);
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+}
+
+.haze { display: none; }
+
+/* What shows of the text: the columns the text runs into lie side by side and the open pair (or
+   the one page) is moved into view. */
+.viewport { position: absolute; overflow: hidden; }
+
+.flow {
+  font-family: var(--serif);
+  font-size: var(--size);
+  line-height: var(--line);
+  font-weight: var(--weight);
+  color: var(--ink);
+  text-align: justify;
+  hyphens: manual;
+  font-kerning: normal;
+  transition: opacity 180ms ease;
+}
+
+.pages .flow {
+  height: 100%;
+  column-width: var(--col);
+  column-gap: var(--gutter);
+  column-fill: auto;
+  will-change: transform;
+  /* Every column runs to the foot line: a paragraph may leave one line at a column's foot or
+     head, rather than the browser pulling a line over and leaving one page a line short. */
+  orphans: 1;
+  widows: 1;
+}
+
+
+.flow p { margin: 0; }
+.flow p + p { margin-top: var(--line); }
+
+/* The title, in a block exactly so many lines tall that the running text after it keeps to the
+   same line grid as every other column. */
+.flow header { break-inside: avoid; position: relative; }
+.flow h1 {
+  position: relative;
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: var(--title-size);
+  line-height: var(--title-line);
+  letter-spacing: -0.02em;
+  text-align: left;
+  color: var(--ink);
+}
+
+/* The decorative letter: Medium 62, centred 23.5 from the column's edge, standing on the second
+   line's baseline; the two lines beside it start 51 in. */
+.dropcap {
+  float: left;
+  position: relative;
+  width: var(--cap-slot, 51px);
+  height: calc(2 * var(--line));
+}
+.dropcap span {
+  position: absolute;
+  left: var(--cap-centre, 23.5px);
+  transform: translateX(-50%);
+  text-transform: uppercase;
+  white-space: pre;
+  font-weight: 500;
+  font-size: var(--cap-size, 62px);
+  line-height: var(--cap-size, 62px);
+  top: var(--cap-top, 0px);
+}
+
+/* The line down the middle of the open pair: white at 7%, from the first line's capitals to the
+   last line's baseline. */
+.rules { position: absolute; overflow: hidden; pointer-events: none; }
+.divider { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--divider); pointer-events: none; }
+.one-up .rules { display: none; }
+
+.theme-dusk .numbers { font-weight: 500; }
+
+/* Page numbers: Geist Mono 14, tracked 2%, the ink at 35%. */
+.numbers {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 27px;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+::selection { background: var(--select); color: var(--select-ink); }
+
+/* Selecting (Figma, Frames 64 to 66). Over the running text the pointer is our own: Figma's
+   "Polygon 1" from Frame 66 (2449:4221) exactly as Figma exports it, black with its shadow (y 4,
+   blur 8, black 25%), at its own size (media/cursor.svg; a light one for the night theme). Its
+   rounded tip is the point. Between paragraphs too, so it does not flick back to an arrow. */
+.flow { cursor: url("media/cursor.svg?36") 8 5, default; }
+:root:not(.theme-dusk):not(.theme-window) .flow { cursor: url("media/cursor-light.svg?36") 8 5, default; }
+/* The sentence under the pointer, and what is selected, keep their ink; the rest goes pale. */
+.flow.pale, .flow.pale h1 { color: var(--ink-pale); }
+/* An earlier version (?underline; the paling above is the first, ?fade): the text keeps its ink, and the sentence under the pointer is
+   underlined and a little stronger (ink at 90%): a line 1 thick, 5 under the baseline, in the
+   ink at 50%. (Set by eye.) */
+.hover-underline .flow.pale, .hover-underline .flow.pale h1 { color: var(--ink); }
+.hover-underline ::highlight(held) { color: var(--ink-strong); }
+.hover-underline ::highlight(over), .hover-underline ::highlight(near) {
+  color: var(--ink-strong); text-decoration: underline solid; text-decoration-thickness: 1px; text-underline-offset: 5px;
+  text-decoration-color: color-mix(in srgb, var(--ink-strong) 55%, transparent);
+}
+/* As it is now (Figma, 2428:3800): the text keeps its ink; the sentence under the pointer takes
+   the full ink (100%) and a very light shape behind it (the ink at 5%), drawn by reader.js. */
+.hover-light .flow.pale, .hover-light .flow.pale h1 { color: var(--ink); }
+.hover-light ::highlight(held), .hover-light ::highlight(over), .hover-light ::highlight(near) { color: var(--ink-full); }
+.hover-shapes { opacity: 0; transition: opacity var(--ink-out, 120ms) ease-out; }
+.hover-shapes.on { opacity: 1; transition-duration: var(--ink-in, 20ms); }
+.hover-shapes rect { fill: color-mix(in srgb, var(--ink-full) 5%, transparent); }
+/* Back to its ink softly when the pointer leaves the text (--ink-out); pale almost at once when it
+   comes (--ink-in). reader.js sets both. */
+.flow, .flow h1 { transition: opacity 180ms ease, color var(--ink-out, 120ms) ease-out; }
+.flow.pale, .flow.pale h1 { transition: opacity 180ms ease, color var(--ink-in, 20ms) ease-out; }
+::highlight(held), ::highlight(over) { color: var(--ink); }
+::highlight(near) { color: var(--ink-near); }
+/* From one sentence to the next the ink is handed over in steps: reader.js moves a sentence
+   through these nine inks between pale and full. */
+::highlight(ink1) { color: color-mix(in srgb, var(--ink) 10%, var(--ink-pale)); }
+::highlight(ink2) { color: color-mix(in srgb, var(--ink) 20%, var(--ink-pale)); }
+::highlight(ink3) { color: color-mix(in srgb, var(--ink) 30%, var(--ink-pale)); }
+::highlight(ink4) { color: color-mix(in srgb, var(--ink) 40%, var(--ink-pale)); }
+::highlight(ink5) { color: color-mix(in srgb, var(--ink) 50%, var(--ink-pale)); }
+::highlight(ink6) { color: color-mix(in srgb, var(--ink) 60%, var(--ink-pale)); }
+::highlight(ink7) { color: color-mix(in srgb, var(--ink) 70%, var(--ink-pale)); }
+::highlight(ink8) { color: color-mix(in srgb, var(--ink) 80%, var(--ink-pale)); }
+::highlight(ink9) { color: color-mix(in srgb, var(--ink) 90%, var(--ink-pale)); }
+
+/* The shapes behind the text, drawn by reader.js: the selection's (black at 10% in Window, white in Dusk; on each line a box
+   4 wider than the words either side, 28 tall of the line's 32, corners 2 round), and the
+   highlights' in their colours, the same boxes exactly. */
+.sel-back, .sel-ui { position: absolute; inset: 0; pointer-events: none; }
+.sel-shapes { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.sel-shape { fill: var(--sel-fill); }
+.hl-shape { fill: rgba(183, 161, 140, 0.5); }
+.hl-shape[data-c="sage"] { fill: rgba(133, 163, 157, 0.5); }
+.hl-shape[data-c="mauve"] { fill: rgba(172, 136, 160, 0.5); }
+/* Window (Figma, Frame 71): pink, green and yellow, solid. The names stay, since the saved
+   highlights carry them. */
+.theme-window .hl-shape { fill: #EFC6C1; }
+.theme-window .hl-shape[data-c="sage"] { fill: #B9CCA3; }
+.theme-window .hl-shape[data-c="mauve"] { fill: #E7D991; }
+.sel-ui { z-index: 3; }
+/* The handles and the bar show only while the pointer is on the selected text or on them. Each
+   piece fades by itself: a faded parent would cut the glass off from what is behind it. */
+.sel-ui > * { pointer-events: none; }
+.sel-ui.shown > *, .sel-ui > .sel-handle { pointer-events: auto; }
+.pill-shade, .pill-glass, .pill-body { opacity: 0; transition: opacity 140ms ease; }
+.sel-ui.shown .pill-shade, .sel-ui.shown .pill-glass, .sel-ui.shown .pill-body { opacity: 1; }
+/* The handles (Figma, Groups 13 and 14): the ink at 100%, a line 1 thick with a flag 12 × 19 on
+   it, the flag above the line at the start and below it at the end. They show whenever there is
+   a selection, and both the line and the flag can be held (with a little room round them).
+   reader.js places them and sets their height. */
+.sel-handle {
+  position: absolute; width: 12px; padding: 0; border: 0; background: none; color: var(--ink-full);
+  cursor: ew-resize; touch-action: none;
+}
+.sel-handle::before { content: ""; position: absolute; inset: -4px -6px; }
+.sel-handle svg { position: absolute; left: 0; width: 12px; height: 19px; display: block; fill: currentColor; }
+.sel-handle i { position: absolute; width: 1px; background: currentColor; }
+.sel-handle-start svg { top: 0; transform: scaleY(-1); }
+.sel-handle-start i { right: 0; top: 8px; bottom: 0; }
+.sel-handle-end svg { bottom: 0; transform: scaleX(-1); }
+.sel-handle-end i { left: 0; top: 0; bottom: 8px; }
+/* The bar (Figma, Frame 73, 2472:4845): one black pill holding "Add a note" and "Crystal Ball",
+   a short line between them; 8 under the selection's last box, its right end 6 short of the box's. */
+.sel-bar {
+  position: absolute; display: flex; align-items: center; gap: 24px; height: 40px; padding: 0 16px; border-radius: 999px; white-space: nowrap;
+  background: rgba(0, 0, 0, 0.9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 8px 8px 28px rgba(0, 0, 0, 0.31);
+}
+.sel-ui.adjusting .sel-bar { visibility: hidden; }
+/* While a handle is moved, it and the bar are out of the pointer's way: the place in the text is
+   found under the pointer, and the handle (which follows the edge) would be found instead. */
+.sel-ui.adjusting > *, .sel-ui.adjusting > .sel-handle { pointer-events: none; }
+:root.adjusting-sel, :root.adjusting-sel * { cursor: ew-resize !important; }
+/* While sentences are being swept up, the handles and the bar are not in the pointer's way. */
+:root.sweeping .sel-ui > * { pointer-events: none !important; }
+.chip {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0; border: 0; background: none;
+  color: #fff; font: 500 14px/20px "Geist", var(--ui); cursor: pointer;
+}
+/* The line between the two: 12 tall, white at 15%, midway. */
+.chip + .chip::before { content: ""; position: absolute; left: -12.5px; top: 50%; width: 1px; height: 12px; margin-top: -6px; background: rgba(255, 255, 255, 0.15); }
+.chip[aria-disabled="true"] { cursor: default; }
+/* The bar shows only while the pointer is on the selection (reader.js, showControls). */
+.sel-bar { opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.sel-ui.shown .sel-bar { opacity: 1; pointer-events: auto; }
+
+/* The corners: 32 across, 40 in from the page's top corners. Hidden until the pointer is there. */
+.corner {
+  position: absolute;
+  top: 40px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--corner-ink);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  z-index: 2;
+}
+.corner-bookmark { right: 40px; }
+.corner-comfort { left: 40px; }
+.page.near-right .corner-bookmark,
+.page.near-left .corner-comfort,
+.corner-bookmark.on,
+.corner-comfort[aria-expanded="true"] { opacity: 1; }
+.corner:focus-visible { opacity: 1; outline: 1px solid rgba(255, 255, 255, 0.3); outline-offset: 4px; border-radius: 8px; }
+/* The bookmark: an outline 1.5 thick inside its shape (a stroke of 3, cut to the shape); filled once set. */
+.bm-fill { fill: var(--corner-ink); opacity: 0; transition: opacity 160ms ease; }
+.bm-line { fill: none; stroke: var(--corner-ink); stroke-width: 3; }
+.corner-bookmark.on .bm-fill { opacity: 1; }
+.corner-bookmark.on .bm-line { opacity: 0; }
+
+/* Glass for the reading settings. */
+.comfort {
+  position: absolute;
+  background: var(--float-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  backdrop-filter: blur(24px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--float-ink);
+  font-family: var(--ui);
+  font-size: 13px;
+  z-index: 10;
+}
+[hidden] { display: none !important; }
+
+.comfort {
+  top: 84px;
+  left: 40px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  display: grid;
+  gap: 12px;
+  min-width: 260px;
+}
+.comfort-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.comfort-label { color: var(--float-faint); font-size: 12px; letter-spacing: 0.02em; }
+.seg { display: inline-flex; background: var(--float-hover); border-radius: 999px; padding: 2px; }
+.seg button {
+  border: 0;
+  background: none;
+  color: var(--float-faint);
+  font: inherit;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg button:hover { color: var(--float-ink); }
+.seg button[aria-checked="true"] { background: var(--float-hover); color: var(--float-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow, .corner, .bm-fill, .pill-shade, .pill-glass, .pill-body { transition: none; }
+}
+
+
+/* Window, pages: a page turns inside its frame (Frame 69, 2432:3916). reader.js draws the frame
+   out and moves what is on the page (--shift): the text, its number and what lies behind and on
+   it, then the line under it and the page that comes next (a copy, pale until it arrives). */
+.page.pages > .viewport, .page.pages > .sel-back, .page.pages > .numbers, .page.pages > .sel-ui,
+.turn-ghost, .turn-line { translate: 0 var(--shift, 0px); }
+.turn-ghost { position: absolute; left: 0; width: 100%; height: 0; opacity: 0; pointer-events: none; }
+.turn-line { position: absolute; height: 1px; background: rgba(0, 0, 0, 0.1); opacity: 0; pointer-events: none; }

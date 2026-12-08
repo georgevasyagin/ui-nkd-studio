@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <!-- The scape: the moving picture the book lies on. -->
+  <video class="scape" autoplay muted loop playsinline aria-hidden="true"></video>
+  <img class="scape scape-still" src="media/dusk.jpg" alt="" aria-hidden="true">
+
+  <main class="stage">
+    <!-- Window: the picture goes soft and darker toward the right edge, under the progress bar. -->
+    <div class="edge-shade" aria-hidden="true"></div>
+    <div class="plate" aria-hidden="true"></div>
+
+    <!-- The floatie (Window theme; Figma, Frames 66 and 71): two glass pills beside the plate. At
+         rest: the bookmark, and the tools (pointer, pen, notes). With something selected: the pen
+         and its three colours, level with the selection, and the bin. Each pill has both faces. -->
+    <div class="floatie" role="toolbar" aria-label="Reading tools">
+      <div class="floatie-pill floatie-a">
+        <div class="floatie-face face-rest">
+          <button class="floatie-bookmark" type="button" aria-label="Bookmark this place" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16 3C17.657 3 19 4.343 19 6V18C19 18.285 18.924 18.563 18.775 18.806C18.151 19.815 16.702 19.745 15.711 19.435C15.262 19.296 14.836 19.093 14.445 18.832L12 17.202L9.555 18.832C9.164 19.093 8.738 19.296 8.289 19.435C7.298 19.745 5.849 19.815 5.225 18.806C5.076 18.563 5 18.285 5 18V6C5 4.343 6.343 3 8 3H16Z"/></svg>
+          </button>
+        </div>
+        <div class="floatie-face face-sel">
+          <span class="floatie-pen" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 20L18 10C19.1046 8.89543 19.1046 7.10457 18 6C16.8954 4.89543 15.1046 4.89543 14 6L4 16V20H8ZM8 20H18" fill="currentColor" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <div class="swatches" role="radiogroup" aria-label="Highlight colour">
+            <button class="swatch" type="button" role="radio" data-c="sand" aria-label="Pink"></button>
+            <button class="swatch" type="button" role="radio" data-c="sage" aria-label="Green"></button>
+            <button class="swatch" type="button" role="radio" data-c="mauve" aria-label="Yellow"></button>
+          </div>
+        </div>
+      </div>
+      <div class="floatie-pill floatie-b">
+        <div class="floatie-face face-rest">
+          <button class="floatie-tool" type="button" data-tool="pointer" aria-label="Select" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4.93986 8.24683C4.22359 6.49112 3.86545 5.61326 4.04648 5.06012C4.2036 4.58006 4.58006 4.2036 5.06013 4.04648C5.61327 3.86545 6.49112 4.22358 8.24684 4.93986L17.7312 8.80915C19.0175 9.3339 19.6606 9.59628 19.8625 9.97881C20.0378 10.3109 20.0459 10.7064 19.8844 11.0454C19.6983 11.4359 19.0664 11.7244 17.8027 12.3014L15.7477 13.2397C15.1105 13.5306 14.7919 13.6761 14.519 13.8804C14.2769 14.0617 14.0619 14.2766 13.8807 14.5187C13.6764 14.7917 13.5309 15.1103 13.2399 15.7474L12.3014 17.8028C11.7244 19.0665 11.4359 19.6983 11.0454 19.8844C10.7064 20.0459 10.311 20.0378 9.97884 19.8625C9.59631 19.6606 9.33394 19.0175 8.8092 17.7312L4.93986 8.24683Z" fill="currentColor"/></svg>
+          </button>
+          <button class="floatie-tool" type="button" data-tool="pen" aria-label="Highlight" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20L18 10C19.1046 8.89543 19.1046 7.10457 18 6C16.8954 4.89543 15.1046 4.89543 14 6L4 16V20H8ZM8 20H18" fill="currentColor" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="floatie-note" type="button" aria-label="Notes (not yet)" title="Notes: not yet" aria-disabled="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 20H13V15C13 13.8954 13.8954 13 15 13H20V8C20 5.79086 18.2091 4 16 4H8C5.79086 4 4 5.79086 4 8V16C4 18.2091 5.79086 20 8 20Z" fill="currentColor"/><path d="M13 20L20 13H15C13.8954 13 13 13.8954 13 15V20Z" fill="currentColor" fill-opacity="0.5"/></svg>
+          </button>
+        </div>
+        <div class="floatie-face face-sel">
+          <button class="floatie-delete" type="button" aria-label="Delete">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16.3324 5.7H19.1111C19.6018 5.7 20 6.1032 20 6.6C20 7.0968 19.6018 7.5 19.1111 7.5H18.2222V16.5C18.2222 17.6934 17.7538 18.8382 16.9209 19.6824C16.0871 20.5257 14.9564 21 13.7778 21H10.2222C7.768 21 5.77778 18.9849 5.77778 16.5V7.5H4.88889C4.39822 7.5 4 7.0968 4 6.6C4 6.1032 4.39822 5.7 4.88889 5.7H7.66756C8.072 4.1124 9.49156 3.0018 11.1111 3H12.8889C14.5084 3 15.9262 4.1124 16.3324 5.7ZM12.8889 4.8H11.1111C10.4773 4.8 9.88889 5.1456 9.57067 5.7H14.4293C14.1111 5.142 13.5244 4.7991 12.8889 4.8Z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The progress bar (Window theme): a ruler at the window's right edge, a tick for each page. -->
+    <div class="progress" role="slider" aria-label="Page" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+      <div class="progress-ticks"></div>
+      <span class="progress-label"></span>
+    </div>
+
+    <section class="page" aria-label="Reading">
+      <div class="haze" aria-hidden="true"></div>
+
+      <!-- The shapes behind selected and highlighted text (drawn by reader.js). -->
+      <div class="sel-back" aria-hidden="true"></div>
+
+      <div class="viewport">
+        <article class="flow" id="flow" lang="en"></article>
+      </div>
+
+      <div class="rules" aria-hidden="true"><div class="divider"></div></div>
+
+      <div class="numbers" aria-hidden="true"><span class="n-left"></span><span class="n-right"></span></div>
+
+      <!-- What comes with selected text (Frames 65 and 66): a handle at each end, to take in or let
+           go a word at a time, and the bar under it. -->
+      <div class="sel-ui" hidden>
+        <button class="sel-handle sel-handle-start" type="button" aria-label="Move the start of the selection" tabindex="-1"><svg viewBox="0 30 12 19" aria-hidden="true"><path d="M0 42.4393C0 41.295 0.490069 40.2055 1.34626 39.4463L12 30V47C12 48.1046 11.1046 49 10 49H2C0.895431 49 0 48.1046 0 47V42.4393Z"/></svg><i></i></button>
+        <button class="sel-handle sel-handle-end" type="button" aria-label="Move the end of the selection" tabindex="-1"><svg viewBox="0 30 12 19" aria-hidden="true"><path d="M0 42.4393C0 41.295 0.490069 40.2055 1.34626 39.4463L12 30V47C12 48.1046 11.1046 49 10 49H2C0.895431 49 0 48.1046 0 47V42.4393Z"/></svg><i></i></button>
+        <!-- The bar under the selection (Frame 73): one black pill with two buttons. Neither is built yet. -->
+        <div class="sel-bar" role="toolbar" aria-label="Selection">
+          <button class="chip" type="button" data-act="note" aria-disabled="true" title="Notes: not yet">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M6.5 17H10.875V12.625C10.875 11.6585 11.6585 10.875 12.625 10.875H17V6.5C17 4.567 15.433 3 13.5 3H6.5C4.567 3 3 4.567 3 6.5V13.5C3 15.433 4.567 17 6.5 17Z" fill="#fff" fill-opacity="0.85"/><path d="M11 17L17 11H12.7143C11.7675 11 11 11.7675 11 12.7143V17Z" fill="#fff" fill-opacity="0.5"/></svg>
+            Add a note
+          </button>
+          <button class="chip" type="button" data-act="crystal" aria-disabled="true" title="Crystal Ball: not yet">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4.26174 12.5008C3.35726 11.2905 2.92192 9.82076 3.0115 8.33752C3.09087 7.03424 3.56786 5.76097 4.37175 4.7044C5.20472 3.61109 6.37952 2.77649 7.72484 2.34756C9.18018 1.88415 10.821 1.88415 12.2763 2.34756C12.9584 2.56503 13.602 2.88597 14.178 3.2969C15.2829 4.08501 16.1182 5.19032 16.5818 6.42835C17.3448 8.46799 17.0635 10.7303 15.7394 12.5008H4.26174ZM6.10483 5.83403C5.94138 6.20296 5.8573 6.60039 5.8573 7.00157C5.8573 7.414 6.21092 7.75144 6.64312 7.75144C7.07532 7.75144 7.42894 7.414 7.42894 7.00157C7.42894 6.60564 7.59553 6.22096 7.88943 5.94126C8.18254 5.66081 8.58566 5.50184 9.00057 5.50184C9.43277 5.50184 9.78639 5.1644 9.78639 4.75197C9.78639 4.33954 9.43277 4.0021 9.00057 4.0021C8.17075 4.0021 7.3645 4.32079 6.77828 4.88095C6.49145 5.1539 6.26278 5.47784 6.10483 5.83403ZM15.2871 13.5C15.8394 13.5 16.2871 13.9477 16.2871 14.5L16.2871 15.5003C16.2871 16.3251 15.5799 17 14.7155 17H5.28566C4.42126 17 3.71402 16.3251 3.71402 15.5003V14.5C3.71402 13.9477 4.16174 13.5 4.71402 13.5H15.2871Z" fill="#fff" fill-opacity="0.85"/></svg>
+            Crystal Ball
+          </button>
+        </div>
+      </div>
+
+      <!-- The two corners. Each shows only while the pointer is in its corner of the page. -->
+      <button class="corner corner-comfort" type="button" aria-label="Reading settings" aria-expanded="false">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path d="M5 23 L10.5 9 L16 23 M7 18.5 H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18.5 23 L22.25 14 L26 23 M19.8 20 H24.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button class="corner corner-bookmark" type="button" aria-label="Bookmark this place" aria-pressed="false">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <defs><clipPath id="bm-clip"><path id="bm-shape" d="M23.7143 5C24.424 5 25 5.59732 25 6.33331V26.6663C25 27.1583 24.739 27.6103 24.3211 27.8423C23.9033 28.0743 23.3954 28.0489 23.0007 27.7756L16 22.9357L8.99929 27.7756C8.60457 28.0489 8.09671 28.0743 7.67886 27.8423C7.261 27.6103 7 27.1583 7 26.6663L7 6.33331C7 5.59732 7.576 5 8.28571 5H23.7143Z"/></clipPath></defs>
+          <use href="#bm-shape" class="bm-fill"/>
+          <use href="#bm-shape" class="bm-line" clip-path="url(#bm-clip)"/>
+        </svg>
+      </button>
+
+      <div class="comfort" role="dialog" aria-label="Reading settings" hidden>
+        <div class="comfort-row">
+          <span class="comfort-label">Text</span>
+          <div class="seg">
+            <button type="button" data-size="-1" aria-label="Smaller text">A−</button>
+            <button type="button" data-size="1" aria-label="Larger text">A+</button>
+          </div>
+        </div>
+        <div class="comfort-row">
+          <span class="comfort-label">Theme</span>
+          <div class="seg" role="radiogroup">
+            <button type="button" data-theme="night" role="radio">Night</button>
+            <button type="button" data-theme="dusk" role="radio">Dusk</button>
+            <button type="button" data-theme="window" role="radio">Window</button>
+          </div>
+        </div>
+        <div class="comfort-row comfort-scape">
+          <span class="comfort-label">Scape</span>
+          <div class="seg" role="radiogroup">
+            <button type="button" data-scape="moving" role="radio">Moving</button>
+            <button type="button" data-scape="still" role="radio">Still</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="pieces/pieces.js"></script>
+  <script src="reader.js"></script>
+  <script src="glass.js"></script>
+  <script src="lens.js"></script>
+</body>
+</html>
