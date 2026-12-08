@@ -190,17 +190,12 @@ html, body {
    growing to 3) and darker (black, none to 20%, over the last 231), so the ruler reads and the eye
    stays on the page. The blur's growth is its mask; the tint is a layer over it. */
 .edge-shade { display: none; position: absolute; top: 0; right: 0; bottom: 0; width: 231px; pointer-events: none; }
-/* It shows only while the pointer is on the progress bar. Each layer fades by itself: a faded
-   parent would cut the blur off from the picture behind it. */
-.edge-shade::before, .edge-shade::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease; }
+/* It shows only while the pointer is on the progress bar: a tint, no blur. */
+.edge-shade::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease; }
 /* (The tint is the theme's: Window's is #1B0302, the darkest of the wall's reds.) */
 .edge-shade::after { background: linear-gradient(90deg, rgb(var(--edge-tint, 0 0 0) / 0), rgb(var(--edge-tint, 0 0 0) / 0.2)); }
 .theme-window { --edge-tint: 27 3 2; }
-.stage:has(.progress.over) .edge-shade::before, .stage:has(.progress.over) .edge-shade::after { opacity: 1; }
-.edge-shade::before {
-  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000);
-}
+.stage:has(.progress.over) .edge-shade::after { opacity: 1; }
 .theme-window .edge-shade { display: block; }
 
 /* With WebGL, the scape is drawn by glass.js into a canvas, glass and all; the video is its source. */
