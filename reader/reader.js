@@ -1469,19 +1469,19 @@
   }
   selUI.addEventListener("mousedown", (e) => e.preventDefault());
   // The floatie is a little alive, and no more than that: a pill the pointer comes onto grows 1.75%
-  // softly (300 ms) with a tiny bounce, in place, and goes back as softly when the pointer
+  // quickly (120 ms) with a tiny bounce, in place, and goes back as quickly when the pointer
   // leaves. It does not move or tilt. (The glass under the pill follows it, glass.js.) Not where
   // less motion is asked for.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     floatie.querySelectorAll(".floatie-pill").forEach((el) => {
       el.addEventListener("pointerenter", (e) => {
         if (e.pointerType !== "mouse") return;
-        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 300ms cubic-bezier(.34, 1.4, .64, 1)";
+        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 120ms cubic-bezier(.34, 1.4, .64, 1)";
         el.style.transform = "scale(1.0175)";
         dispatchEvent(new Event("reader:floatie"));
       });
       el.addEventListener("pointerleave", () => {
-        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 300ms ease-out";
+        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 120ms ease-out";
         el.style.transform = "";
         dispatchEvent(new Event("reader:floatie"));
       });
