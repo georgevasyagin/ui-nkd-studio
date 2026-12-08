@@ -901,7 +901,7 @@
     root.classList.toggle("theme-dusk", state.theme !== "night");
     root.classList.toggle("theme-window", state.theme === "window");
     root.classList.toggle("scape-still-only", state.theme !== "night");
-    const picture = state.theme === "window" ? "media/wall.jpg?sharp-15" : "media/dusk.jpg";
+    const picture = state.theme === "window" ? "media/wall.jpg?v2-15" : "media/dusk.jpg";
     if (!still.src.endsWith(picture)) still.src = picture;
     const film = "media/space.mp4";
     if (state.theme === "night" && !video.src.endsWith(film)) { video.src = film; video.muted = true; video.loop = true; }
@@ -1468,29 +1468,20 @@
     paint(); drawSelection();
   }
   selUI.addEventListener("mousedown", (e) => e.preventDefault());
-  // The floatie is a little alive, and no more than that: a pill the pointer comes onto moves
-  // slowly a few points towards where it came in, and stays there. It does not follow the pointer
-  // after that, and goes back as slowly when the pointer leaves. (The move itself is a transition,
-  // reader.css; the glass under the pill follows it, glass.js.) Not where less motion is asked for.
-  const LEAN = { by: 3, ms: 900, backMs: 900, curve: [0.22, 1, 0.36, 1], swell: 0 };
-  // TEMPORARY: the controls for this (lean-tuner.js) change these and keep them in this browser.
-  window.READER_LEAN = LEAN;
+  // The floatie is a little alive, and no more than that: a pill the pointer comes onto grows 5%
+  // quickly (120 ms) with a tiny bounce, in place, and goes back as quickly when the pointer
+  // leaves. It does not move or tilt. (The glass under the pill follows it, glass.js.) Not where
+  // less motion is asked for.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     floatie.querySelectorAll(".floatie-pill").forEach((el) => {
       el.addEventListener("pointerenter", (e) => {
         if (e.pointerType !== "mouse") return;
-        const r = el.getBoundingClientRect();
-        // Towards the pointer from the pill's nearest part (a tall pill is near all along its side).
-        const dx = e.clientX - (r.left + r.width / 2);
-        const dy = e.clientY - Math.max(r.top + 30, Math.min(r.bottom - 30, e.clientY));
-        const d = Math.hypot(dx, dy) || 1;
-        const ease = `cubic-bezier(${LEAN.curve.join(", ")})`;
-        el.style.transition = `height 320ms cubic-bezier(.22, 1, .36, 1), transform ${LEAN.ms}ms ${ease}`;
-        el.style.transform = `translate(${(dx / d * LEAN.by).toFixed(2)}px, ${(dy / d * LEAN.by).toFixed(2)}px) scale(${1 + LEAN.swell / 100})`;
+        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 120ms cubic-bezier(.34, 1.8, .64, 1)";
+        el.style.transform = "scale(1.05)";
         dispatchEvent(new Event("reader:floatie"));
       });
       el.addEventListener("pointerleave", () => {
-        el.style.transition = `height 320ms cubic-bezier(.22, 1, .36, 1), transform ${LEAN.backMs}ms cubic-bezier(${LEAN.curve.join(", ")})`;
+        el.style.transition = "height 320ms cubic-bezier(.22, 1, .36, 1), transform 120ms ease-out";
         el.style.transform = "";
         dispatchEvent(new Event("reader:floatie"));
       });
