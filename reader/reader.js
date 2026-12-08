@@ -80,7 +80,7 @@
   const divider = $(".divider"), numbers = $(".numbers"), nLeft = $(".n-left"), nRight = $(".n-right");
   const floatie = $(".floatie"), still = $(".scape-still");
   // The floatie (the two pills beside the page) shows in Window. FLOATIE is the earlier switch
-  // that put the highlights away: it stays off, so the highlights always show.
+  // that put the highlights away: it stays off (the tool in hand decides now, see showsMarks).
   const FLOATIE = false;
   root.classList.add("has-floatie");
   const bookmarkBtn = $(".corner-bookmark"), comfortBtn = $(".corner-comfort"), comfort = $(".comfort");
@@ -1246,12 +1246,13 @@
   // (A finger "leaves" as it lifts; only a mouse going out of the window counts.)
   document.documentElement.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { pointer = null; checkHover(); } });
 
-  // Highlights show only while the floatie's highlighter is on. It then shows a pointer instead:
-  // the way back to plain reading. A click away from the text puts them away too.
+  // Highlights show while the pen is in hand; going back to the pointer puts them away. With the
+  // pointer, one that has just been made (a colour picked for a selection) shows them until a
+  // click away from the text (`marking`).
   let marking = false;
+  let tool = "pointer", penColour = "sand";
   // Night and Dusk have no floatie to put them away with, so there they always show.
-  // (The floatie is off for now, FLOATIE: so in Window too they always show.)
-  const showsMarks = () => marking || state.theme !== "window" || !FLOATIE;
+  const showsMarks = () => tool === "pen" || marking || state.theme !== "window";
   function setMarking(on) {
     if (marking === on) return;
     marking = on;
@@ -1286,7 +1287,6 @@
   // Press, hold and move: the selection runs from the sentence pressed to the one under the
   // pointer, whole sentences, either way. (It starts once the pointer has moved 4; less is a click.)
   let sweep = null, swept = false;
-  let tool = "pointer", penColour = "sand";
   try { penColour = localStorage.getItem("reader.pen") || "sand"; } catch {}
   /** With the pen in hand, what has just been selected is highlighted. */
   const penMark = () => { if (tool === "pen" && sel && !sel.hlId) colour(penColour); };
@@ -1498,6 +1498,10 @@
       tool = b.dataset.tool;
       floatie.querySelectorAll(".floatie-tool").forEach((t) => t.setAttribute("aria-pressed", String(t === b)));
       root.classList.toggle("tool-pen", tool === "pen");
+      // Back to the pointer: the highlights go, and a selected one with them.
+      marking = false;
+      if (!showsMarks() && sel && sel.hlId) sel = null;
+      paint(); drawSelection();
     } else if (b.classList.contains("swatch")) colour(b.dataset.c);
     else if (b.classList.contains("floatie-delete") && sel) {
       if (sel.hlId) removeHighlight(sel.hlId);
