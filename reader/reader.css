@@ -95,8 +95,11 @@ html, body {
   /* (The slow one is the pill coming towards the pointer: reader.js.) */
   transition: height 320ms cubic-bezier(.22, 1, .36, 1), transform 900ms cubic-bezier(.22, 1, .36, 1);
 }
-.floatie-a { height: 160px; }
-.floatie-b { height: 60px; }
+/* (Four tools: 20, 24 each and 24 between, 20. The second pill is only the bin's now: the bookmark is put away
+   until its place is decided, so at rest there is no second pill.) */
+.floatie-a { height: 208px; }
+.floatie-b { height: 0; }
+.floatie-bookmark { display: none !important; }
 .floatie.selecting .floatie-a { height: 176px; }
 .floatie.selecting .floatie-b { height: 60px; }
 .floatie-face {
@@ -504,3 +507,89 @@ html, body {
 .turn-ghost, .turn-line { translate: 0 var(--shift, 0px); }
 .turn-ghost { position: absolute; left: 0; width: 100%; height: 0; opacity: 0; pointer-events: none; }
 .turn-line { position: absolute; height: 1px; background: rgba(0, 0, 0, 0.1); opacity: 0; pointer-events: none; }
+
+
+/* The sheets view (`?view=sheets`; Figma, Frame 75, 2484:5048): the piece on square sheets 1024
+   wide, one under the other, scrolled through like a document. reader.js lays it out
+   (layoutSheets) and hands over the measures. Window's picture, tools and ruler stay where they
+   are while the sheets go by. */
+.view-sheets .stage { overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: none; }
+.view-sheets .stage::-webkit-scrollbar { display: none; }
+.view-sheets .edge-shade, .view-sheets .floatie { position: fixed; }
+.view-sheets.scrolling .floatie { transition: none; }
+/* No plate of glass under sheets (kept out of the window, where glass.js draws nothing of it). */
+.view-sheets .plate { visibility: hidden; left: -4000px; top: 0; width: 200px; height: 200px; }
+.view-sheets .page {
+  position: relative; margin: 48px auto; border-radius: 0; overflow: visible; background: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; transition: none;
+}
+.view-sheets .viewport { overflow: visible; }
+.view-sheets .numbers, .view-sheets .rules, .view-sheets .corner, .view-sheets .comfort { display: none; }
+/* A sheet in the page is only its place (and its number). Its back, Window's page (white at 80%
+   over the picture blurred 40, live; whiter while something is selected), is one of a few in a
+   layer held to the window, moved under it by reader.js (placeBacks): see there for why. */
+.sheets { position: absolute; inset: 0; pointer-events: none; }
+.sheet { position: absolute; left: 0; width: 100%; height: var(--sheet-h); }
+.sheet-backs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.sheet-back {
+  position: absolute; top: 0; display: none; will-change: transform;
+  background: var(--page-fill); -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px);
+  transition: background-color 120ms ease;
+}
+/* Its number, in the foot, at the text's left edge: Geist Mono Medium 16, its figures standing as far
+   above the sheet's foot as the text's capitals are under its top (reader.js). */
+.sheet span {
+  position: absolute; left: var(--sheet-side); bottom: var(--sheet-number, 54px);
+  font: 500 16px/1 var(--mono); letter-spacing: 0.02em; color: var(--ink-faint);
+}
+/* The ink is the same on every sheet, title and all: black at 85%. */
+.view-sheets .flow { display: flow-root; padding-top: var(--sheet-top); color: rgba(0, 0, 0, 0.85); }
+.view-sheets .flow h1 { color: inherit; text-wrap: balance; }
+.view-sheets .flow p { orphans: 2; widows: 2; }
+/* (The run of floats lies between the first two paragraphs.) */
+.view-sheets .flow p ~ p { margin-top: var(--line); }
+/* (A line break typed into a paragraph, with Return, is kept as one.) */
+.flow p { white-space: pre-wrap; }
+.flow .hold { float: left; clear: left; width: 0; height: var(--sheet-text); }
+.flow .skip { float: left; clear: left; width: 100%; height: var(--sheet-skip); }
+/* (A first paragraph of one line, or longer than a sheet: its first letter is set in the line.) */
+.plain-cap .dropcap { float: none; position: static; width: auto; height: auto; }
+.plain-cap .dropcap span { position: static; transform: none; font: inherit; text-transform: none; }
+
+/* Type in hand (the sheets view): the text is typed into. The spaces are kept as typed, so one at
+   a paragraph's end shows; an empty paragraph keeps a line. */
+.tool-type.view-sheets .flow { cursor: text; outline: none; caret-color: #000; white-space: pre-wrap; }
+.tool-type.view-sheets .flow p:has(> br:only-child) { min-height: var(--line); }
+
+/* The pop-up over a selection (Figma, "Reader / Highlight Pop-up", 2499:5225): what is in it is
+   the POPUP list in reader.js. */
+.popup {
+  position: fixed; z-index: 6; left: 0; top: 0; display: flex; align-items: center; gap: 2px; padding: 5px 6px;
+  border-radius: 999px; background: rgba(0, 0, 0, 0.9); box-shadow: 0 14px 24px rgba(0, 0, 0, 0.4);
+  opacity: 0; visibility: hidden; transform: translateY(4px) scale(0.96); transform-origin: 50% 100%;
+  transition: opacity 120ms ease, transform 160ms cubic-bezier(.22, 1, .36, 1), visibility 0s 120ms;
+}
+.popup.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.popup-colours { display: flex; align-items: flex-start; }
+.popup button { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.popup img { display: block; pointer-events: none; }
+.popup-colour { width: 28px; height: 30px; }
+/* (The colour the selection has: a ring round its dot.) */
+.popup-colour[aria-checked="true"]::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.88);
+}
+.popup-colour img { transition: transform 120ms ease; }
+.popup-colour:hover img { transform: scale(1.12); }
+.popup-colour[aria-checked="true"] img { transform: scale(0.82); }
+.popup-divider { flex: none; width: 1px; height: 18px; background: rgba(255, 255, 255, 0.1); }
+.popup-action { display: flex !important; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px !important; }
+.popup-action:hover { background: rgba(255, 255, 255, 0.1); }
+/* The pop-up's colours as highlights: the dots' own, at half strength under the text. */
+.theme-window .hl-shape[data-c="amber"] { fill: rgba(242, 192, 99, 0.5); }
+.theme-window .hl-shape[data-c="coral"] { fill: rgba(240, 133, 121, 0.5); }
+.theme-window .hl-shape[data-c="mint"] { fill: rgba(124, 214, 168, 0.5); }
+.theme-window .hl-shape[data-c="sky"] { fill: rgba(120, 180, 250, 0.5); }
+.theme-window .hl-shape[data-c="lilac"] { fill: rgba(184, 160, 245, 0.5); }
+/* (The older bar under a selection, "Add a note" and "Crystal Ball", gives way to the pop-up here.) */
+.view-sheets .sel-bar { display: none !important; }

@@ -409,9 +409,9 @@
   // The floatie is the visual system's liquid glass, with the settings chosen for this bar.
   const LIQUID_KEYS = ["refraction", "bezel", "magnify", "dispersion", "blur", "frost", "vibrancy", "brightness", "dim",
     "pickup", "specular", "rimWidth", "lightAngle", "shadow", "merge", "smoothing"];
-  // (Set by eye, with controls made for it and since removed.)
-  const LIQUID = { on: true, dark: false, params: { refraction: 106, bezel: 8.5, magnify: 0.76, dispersion: 0, blur: 6, frost: 0,
-    vibrancy: 1.75, brightness: -0.125, dim: 0, pickup: 1, specular: 0.39, rimWidth: 2, lightAngle: -115, shadow: 0,
+  // (Set by eye, with the controls in glass-tuner.js.)
+  const LIQUID = { on: true, dark: false, params: { refraction: 36, bezel: 9.5, magnify: 0.5, dispersion: 0, blur: 6.5, frost: 0,
+    vibrancy: 1.55, brightness: -0.235, dim: 0, pickup: 0, specular: 0.7, rimWidth: 1.2, lightAngle: -125, shadow: 0,
     merge: 10, smoothing: 0.6 } };
   function sendPill() {
     gl.useProgram(program);

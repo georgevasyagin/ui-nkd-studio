@@ -47,7 +47,29 @@
 
   const params = new URLSearchParams(location.search);
   const pieceId = params.get("piece") || "moon";
-  const piece = window.PIECES[pieceId] || window.PIECES.moon;
+  // The piece as written (pieces.js), with what has been changed with the Type tool in this
+  // browser over it (reader.text.<piece>; take that away and the piece is as written again).
+  const piece = { ...(window.PIECES[pieceId] || window.PIECES.moon) };
+  try {
+    const kept = JSON.parse(localStorage.getItem("reader.text." + pieceId) || "null");
+    if (kept && typeof kept.title === "string" && Array.isArray(kept.paragraphs) && kept.paragraphs.length) Object.assign(piece, { title: kept.title, paragraphs: kept.paragraphs });
+  } catch {}
+
+  // The sheets view (`?view=sheets`; Figma, Frame 75, 2484:5048): the piece on separate square
+  // sheets, one under the other, scrolled through like a document. Window's picture, ink, tools
+  // and ruler; the measures are these, at the text size `size` (24/38), and go with the reader's.
+  const SHEETS = params.get("view") === "sheets";
+  const SHEET = {
+    page: 1024, col: 760,     // the sheet's width, and the text's (a narrower window takes the margins first)
+    lines: 29, top: 84, foot: 140,   // lines of text, the first line's box down the sheet, and what is left under the last
+    firstTop: 168,            // the first sheet's own top, the title's: twice the others'
+    gap: 32, edge: 48,        // between sheets; above the first and under the last
+    titleSize: 72, titleLine: 80, titleGap: 56,
+    size: 4,
+    readY: 96,                // where the line being read is put when the reader comes back
+    ease: 110,                // the scroll's softness: ms for it to cover about two thirds of what is left
+    crawl: 45,                // and its least speed, points a second: it stops cleanly, it does not creep to a stop
+  };
 
   // ---- What the reader has chosen, kept in this browser ---------------------------------------
 
@@ -58,18 +80,42 @@
     },
     set(key, value) { try { localStorage.setItem("reader." + key, JSON.stringify(value)); } catch {} },
   };
-  // The text size when the reader has not chosen one: the frame's 20/32, or one step down (18/29)
-  // on a smaller laptop's screen (a window under 900 tall or under 1280 wide).
-  // Window's frame keeps this far from the window's top and foot: 56, or 48 on a 15 inch
-  // laptop's screen (a window under 1050 tall), or 32 on a 13 inch one's (under 860 tall).
-  const frameGap = () => (innerHeight < 860 ? 32 : innerHeight < 1050 ? 48 : M.single.minTop);
-  const autoSize = () => (innerHeight < 900 || innerWidth < 1280 ? 1 : 2);
+  // What changes with the screen (Window): how far the frame keeps from the window's top and foot,
+  // the text size when the reader has not chosen one (2 is the frame's 20/32, 1 is 18/29, 0 is 17/28), and how
+  // far the text keeps from the page's edges (sides and top; the foot and the number come in by as much).
+  const SCREENS = {
+    27: { gap: 56, size: 2, width: 792, margin: 96, textTop: 96, foot: 117, numberTop: 77, titleSize: 64, titleLine: 78, titleToBody: 64 },
+    16: { gap: 24, size: 1, width: 650, margin: 64, textTop: 56, foot: 106, numberTop: 66, titleSize: 56, titleLine: 68, titleToBody: 54 },
+    15: { gap: 16, size: 1, width: 650, margin: 64, textTop: 56, foot: 106, numberTop: 66, titleSize: 58, titleLine: 70, titleToBody: 58 },
+    13: { gap: 12, size: 0, width: 620, margin: 64, textTop: 56, foot: 64, numberTop: 56, titleSize: 48, titleLine: 56, titleToBody: 48 },
+  };
+  // (`foot` is the last baseline above the page's foot, `numberTop` the top of the page number
+  // above it. The title's measures are at the screen's own text size, and grow or shrink with the
+  // reader's. 27 stands for any screen larger than a laptop's: the Figma frame's own measures. The
+  // laptops' were set by eye, with screen-switch.js's controls; 16 is 15 with 24 at the top and foot and a title of 56/68, 54 above the text.)
+  // (`width` is the whole page's; the text's column is what the side margins leave of it.)
+  // A page cannot know the screen's size in inches: the screen's height in points stands for it
+  // (a 13 inch MacBook's is 900 to 982, a 15 inch one's 1107, a 16 inch one's 1117; 1200 and up
+  // is a larger screen). `?screen=13|15|16|27` sets it by hand (screen-switch.js uses that to show each screen).
+  const screenAsked = Number(params.get("screen"));
+  const screenClass = () => (SCREENS[screenAsked] ? screenAsked : screen.height < 1000 ? 13 : screen.height < 1112 ? 15 : screen.height < 1200 ? 16 : 27);
+  const frameGap = () => SCREENS[screenClass()].gap;
+  const autoSize = () => SCREENS[screenClass()].size;
   const sizeChosen = () => !!params.get("size") || store.get("size", null) !== null;
+  // The three sizes the sheets view comes in; the middle one is the one it opens in. They go by
+  // one rule: each step down the text is 2 smaller, the sheet 128 narrower (it keeps its shape),
+  // and a line 6 characters shorter (78, 72, 66: the column is what gives that).
+  const SHEET_SIZES = {
+    small: { body: [18, 29], measure: 536, page: 768 },
+    medium: { body: [20, 32], measure: 640, page: 896 },
+    large: { body: [22, 35], measure: 760, page: 1024 },
+  };
+  const sheetType = { title: null, ...SHEET_SIZES.medium };
   const state = {
     // The layout: the reader's own choice if they made one, otherwise what suits the window.
-    sizeIndex: params.get("size") ? Math.max(0, Math.min(4, Number(params.get("size")))) : store.get("size", autoSize()),
+    sizeIndex: params.get("size") ? Math.max(0, Math.min(4, Number(params.get("size")))) : SHEETS ? SHEET.size : store.get("size", autoSize()),
     scape: store.get("scape", "moving"),
-    theme: params.get("theme") || store.get("theme", "window"),
+    theme: SHEETS ? "window" : params.get("theme") || store.get("theme", "window"),
     // Where the reader is: a character in the text, not a page number.
     position: store.get("pos." + pieceId, 0),
     bookmark: store.get("bookmark." + pieceId, null),
@@ -90,6 +136,19 @@
   // that put the highlights away: it stays off (the tool in hand decides now, see showsMarks).
   const FLOATIE = false;
   root.classList.add("has-floatie");
+  root.classList.toggle("view-sheets", SHEETS);
+  const sheetsEl = Object.assign(document.createElement("div"), { className: "sheets" });
+  sheetsEl.setAttribute("aria-hidden", "true");
+  if (SHEETS) page.prepend(sheetsEl);
+  // The sheets' frosted backs are not in the page. A live blur of what is behind costs a surface
+  // of its own for each piece of glass, and a browser only keeps so many, and only so far down a
+  // long page: with one on every sheet, Safari stopped drawing the last ones. So the page holds
+  // none: a layer the size of the window, held still, holds a few backs (as many as can show at
+  // once), and each is moved to wherever its sheet is as the page scrolls (placeBacks). However
+  // long the piece, there are never more of them than fit the window, and they never leave it.
+  const backsEl = Object.assign(document.createElement("div"), { className: "sheet-backs" });
+  backsEl.setAttribute("aria-hidden", "true");
+  if (SHEETS) page.before(backsEl);
   const bookmarkBtn = $(".corner-bookmark"), comfortBtn = $(".corner-comfort"), comfort = $(".comfort");
   const video = $(".scape");
   const selBack = $(".sel-back"), selUI = $(".sel-ui"), selBar = $(".sel-bar");
@@ -132,9 +191,14 @@
         glyph.textContent = oneLetterWord ? text.slice(0, 2) : letter;
         cap.append(glyph);
         p.append(cap, document.createTextNode(text.slice(oneLetterWord ? 2 : 1)));
-      } else {
+      } else if (text) {
         p.textContent = text;
+      } else {
+        // (An empty paragraph, while the text is being edited: a line for the caret to stand on.)
+        p.append(document.createElement("br"));
       }
+      // (A line break at the very end shows no line after it by itself: this gives it one.)
+      if (text.endsWith("\n")) p.append(document.createElement("br"));
       flow.append(p);
     });
     readText();
@@ -354,7 +418,7 @@
 
   // Corners of 56 with 60% smoothing, as the frame has them. The outline follows the page's size on
   // every frame, so it holds while the page changes size.
-  if (CSS.supports("clip-path", "path('M 0 0 Z')")) {
+  if (!SHEETS && CSS.supports("clip-path", "path('M 0 0 Z')")) {
     new ResizeObserver(() => {
       page.style.clipPath = `path('${squircle(page.offsetWidth, page.offsetHeight, 56, 0.6)}')`;
       page.style.borderRadius = "0";
@@ -369,18 +433,21 @@
     finishSlide();
     closePull();
     endRoll();
+    if (SHEETS) return layoutSheets();
     const [size, line] = SIZES[state.sizeIndex];
     const scale = size / M.size;
     const W = innerWidth, H = innerHeight;
 
     // The plate keeps the frame's size; in a smaller window it shrinks to keep the frame's margins.
-    const oneCol = Math.round(M.col * Math.max(1, scale));
     // Window (Frame 63, 2343:10050): one page at a time, in a plate drawn round the one column:
     // 96 either side of the text, the capitals 96 from the top, the page 1027 tall.
     const single = state.theme === "window";
+    const screen = SCREENS[screenClass()], sideM = single ? screen.margin : M.side;
+    const oneCol = Math.round((single ? Math.max(200, screen.width - 2 * screen.margin) : M.col) * Math.max(1, scale));
+    Object.assign(M.single, { textTop: screen.textTop, foot: screen.foot, numberTop: screen.numberTop });
     const textTop = single ? M.single.textTop : M.textTop, titleTop = textTop + (M.titleTop - M.textTop);
     const foot = single ? M.single.foot : M.foot, numberTop = single ? M.single.numberTop : M.numberTop;
-    const widest = single ? oneCol + 2 * M.side + 2 * M.rim : M.plate.w;
+    const widest = single ? oneCol + 2 * sideM + 2 * M.rim : M.plate.w;
     // In Window the frame keeps 56 from the window's top and foot, and is never taller than 1054.
     const tallest = single ? M.single.maxH : M.plate.h;
     const pw = Math.round(Math.min(widest, Math.max(0, W - 2 * M.plate.minSide)));
@@ -391,15 +458,18 @@
     Object.assign(page.style, { left: pg.x + "px", top: pg.y + "px", width: pg.w + "px", height: pg.h + "px" });
 
     // A narrower page brings its margins and gap in with it; the type keeps its size.
-    const fit = Math.min(1, Math.max(0.6, pg.w / (single ? oneCol + 2 * M.side : M.pageW)));
-    const side = Math.round(M.side * fit), gutter = Math.round((M.gutter * fit) / 2) * 2;
+    const fit = Math.min(1, Math.max(0.6, pg.w / (single ? oneCol + 2 * sideM : M.pageW)));
+    const side = Math.round(sideM * fit), gutter = Math.round((M.gutter * fit) / 2) * 2;
     const twoUp = !single && pg.w >= M.onePageBelow;
     const col = twoUp ? Math.floor((pg.w - 2 * side - gutter) / 2) : Math.min(pg.w - 2 * side, oneCol);
 
     // The running text is Regular at night and Medium at dusk.
     const weight = state.theme === "night" ? 400 : 500;
     const body = metrics(`${weight} ${size}px Ceramika`, size, line);
-    const titleSize = Math.round(M.titleSize * scale), titleLine = Math.round(M.titleLine * scale);
+    // (Window: the screen's own title, scaled by the reader's size against the screen's.)
+    const tScale = single ? size / SIZES[screen.size][0] : scale;
+    const T0 = single ? screen : M;
+    const titleSize = Math.round(T0.titleSize * tScale), titleLine = Math.round(T0.titleLine * tScale);
     const title = metrics(`700 ${titleSize}px Ceramika`, titleSize, titleLine);
     const capSize = Math.round(M.capSize * scale);
     const capM = metrics(`500 ${capSize}px Ceramika`, capSize, capSize);
@@ -431,7 +501,7 @@
     header.style.height = "auto";
     const titleLines = Math.max(1, Math.round(h1.getBoundingClientRect().height / titleLine));
     const lastBaseline = titleShift + (titleLines - 1) * titleLine + title.baseline;
-    const firstLine = Math.round((lastBaseline + M.titleToBody * scale - body.capTop) / line);
+    const firstLine = Math.round((lastBaseline + T0.titleToBody * tScale - body.capTop) / line);
     header.style.height = firstLine * line + "px";
 
     // Lines of the column: the line boxes start so the first line's capitals are at `textTop`,
@@ -459,9 +529,195 @@
     dispatchEvent(new Event("reader:layout"));
   }
 
+  /** The sheets view: the text is one flow down the page, broken into sheets by a run of floats in
+      it: one of no width as tall as a sheet's text, then one as wide as the column and as tall as
+      the foot, the gap and the next top, which no line can cross. (A float cannot sit higher than
+      one before it in the source, so the run comes after the first paragraph, whose large letter
+      is a float too, and its first piece is only as tall as what is left of the first sheet.) */
+  const typeNow = () => (SHEETS && sheetType.body) || SIZES[state.sizeIndex];
+  function layoutSheets() {
+    const [size, line] = typeNow();
+    const [size0, line0] = SIZES[SHEET.size];
+    const k = size / size0, scale = size / M.size;
+    // (TEMPORARY, sheet-type.js: a narrower sheet keeps its shape: its height, top and foot come in with its width.)
+    const pageW = sheetType.page || SHEET.page, f = pageW / SHEET.page;
+    const top = Math.round(SHEET.top * f), firstTop = Math.round(SHEET.firstTop * f), foot = Math.round(SHEET.foot * f);
+    const room = Math.round(SHEET.lines * line0 * f);   // the height a sheet has for its text
+    const pw = Math.round(Math.max(320, Math.min(pageW, innerWidth - 32)));
+    // (TEMPORARY, sheet-type.js: with a text size set there, the column may narrow with it.)
+    const colW = typeof sheetType.measure === "number" ? sheetType.measure : sheetType.body && sheetType.measure ? Math.round(SHEET.col * k) : SHEET.col;   // (a number: that width)
+    const side = Math.round(Math.max(24, Math.min((pageW - colW) / 2, (pw - colW) / 2)));
+    const col = pw - 2 * side;
+    // A sheet keeps its height at every text size: as many lines as fit where 29 of 38 do.
+    const sheetH = top + room + foot;
+    const lines = Math.max(3, Math.floor(room / line));
+    const textH = lines * line, skip = sheetH - textH + SHEET.gap;
+    const weight = 500;
+    const body = metrics(`${weight} ${size}px Ceramika`, size, line);
+    const [titleSize, titleLine] = sheetType.title || [Math.round(SHEET.titleSize * k), Math.round(SHEET.titleLine * k)];
+    const capSize = Math.round(M.capSize * scale);
+    const capM = metrics(`500 ${capSize}px Ceramika`, capSize, capSize);
+    const set = (name, v) => root.style.setProperty(name, v);
+    set("--size", size + "px"); set("--line", line + "px");
+    set("--title-size", titleSize + "px"); set("--title-line", titleLine + "px");
+    set("--col", col + "px");
+    set("--cap-size", capSize + "px"); set("--cap-slot", Math.round(M.capSlot * scale) + "px");
+    set("--cap-centre", (M.capCentre * scale) + "px");
+    set("--cap-top", (line + body.baseline - capM.baseline) + "px");
+    // The first sheet starts lower, and holds as many whole lines as are left above the same foot.
+    const extra = firstTop - top;
+    const firstH = Math.max(3, Math.floor((textH - extra) / line)) * line, firstSkip = skip + (textH - extra - firstH);
+    set("--sheet-top", firstTop + "px"); set("--sheet-side", side + "px"); set("--sheet-h", sheetH + "px");
+    set("--sheet-text", textH + "px"); set("--sheet-skip", skip + "px");
+    // The page number stands as far above the sheet's foot as the text's capitals are under its top.
+    const mono = metrics('500 16px "Geist Mono"', 16, 16);
+    set("--sheet-number", Math.round(top + body.capTop - (16 - mono.baseline)) + "px");
+
+    page.classList.remove("pages", "one-up");
+    Object.assign(page.style, { left: "", top: "", width: pw + "px", height: "", clipPath: "" });
+    Object.assign(viewport.style, { left: side + "px", top: "0px", width: col + "px", height: "", right: "", bottom: "" });
+    flow.style.width = col + "px";
+    flow.style.transform = "";
+    flow.querySelectorAll(".hold, .skip").forEach((f) => f.remove());
+
+    // The title's block is a whole number of lines, so the text under it keeps to the lines.
+    const header = flow.querySelector("header"), h1 = header.firstChild;
+    h1.style.top = "0px";
+    header.style.height = "auto";
+    header.style.height = Math.ceil((h1.getBoundingClientRect().height + SHEET.titleGap * (titleSize / SHEET.titleSize)) / line) * line + "px";
+
+    const paras = flow.querySelectorAll("p"), first = paras[0], last = paras[paras.length - 1];
+    const textTop = () => flow.getBoundingClientRect().top + firstTop;
+    // (A first paragraph longer than the first sheet: the run goes to the very start, and the
+    // large letter is set in its line.)
+    // The large letter is two lines tall: it is only set where the first paragraph has two lines
+    // to stand it beside. A shorter one starts with a plain letter.
+    flow.classList.add("plain-cap");
+    // (Nor where a line break falls in those two lines: the letter would hang over the gap.)
+    const breakEarly = () => {
+      const w = document.createTreeWalker(first, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const i = n.data.indexOf("\n");
+        if (i < 0) continue;
+        const r = document.createRange();
+        r.setStart(n, i); r.setEnd(n, i + 1);
+        const box = r.getClientRects()[0];
+        return !box || box.top - first.getBoundingClientRect().top < 2 * line - 1;
+      }
+      return false;
+    };
+    const capFits = first.getBoundingClientRect().height >= 2 * line - 1 && !breakEarly();
+    flow.classList.toggle("plain-cap", !capFits);
+    let before = first.getBoundingClientRect().bottom - textTop();
+    const after = before <= firstH + 0.5;
+    if (!after) { flow.classList.add("plain-cap"); before = 0; }
+    let tail = null, count = 0;
+    const add = () => {
+      const made = [];
+      if (tail) made.push(Object.assign(document.createElement("div"), { className: "skip" }));
+      if (count === 1) made[0].style.height = firstSkip + "px";
+      const hold = Object.assign(document.createElement("div"), { className: "hold" });
+      if (!tail) hold.style.height = firstH - before + "px";
+      made.push(hold);
+      if (tail) tail.after(...made); else if (after) first.after(...made); else header.before(...made);
+      tail = hold;
+    };
+    // As many sheets as the text needs: one more until the last paragraph ends on the last.
+    do { add(); count++; } while (last.getBoundingClientRect().bottom - textTop() > (count === 1 ? firstH : count * textH + (count - 1) * skip - extra) + 0.5 && count < 3000);
+
+    const pitchY = sheetH + SHEET.gap;
+    page.style.height = count * sheetH + (count - 1) * SHEET.gap + "px";
+    viewport.style.height = page.style.height;
+    if (sheetsEl.childElementCount !== count) {
+      sheetsEl.textContent = "";
+      for (let i = 0; i < count; i++) {
+        const s = Object.assign(document.createElement("div"), { className: "sheet" });
+        s.append(Object.assign(document.createElement("span"), { textContent: String(i + 1) }));
+        sheetsEl.append(s);
+      }
+    }
+    [...sheetsEl.children].forEach((s, i) => { s.style.top = i * pitchY + "px"; });
+    state.spreads = count;
+    geometry = { col, gutter: 0, pitch: col, perSpread: 1, width: col, single: true, sheets: true, sheetH, pitchY, pw };
+    // As many backs as sheets can show at once (one more than fit the window's height).
+    const need = Math.min(count, Math.ceil(innerHeight / pitchY) + 1);
+    while (backsEl.childElementCount < need) backsEl.append(Object.assign(document.createElement("div"), { className: "sheet-back" }));
+    while (backsEl.childElementCount > need) backsEl.lastChild.remove();
+    placeBacks();
+    // The floatie stands at the window's left edge, as far in as the ruler is at the right (32).
+    floatie.style.left = "32px";
+    updateProgress();
+    dispatchEvent(new Event("reader:layout"));
+  }
+
+  /** Puts each back under its sheet: sheet i has the back i mod (how many there are), so a back
+      only changes sheets when its own has left the window. Called with every move of the page, in
+      the same frame, so back and text never part. */
+  function placeBacks() {
+    if (!geometry || !geometry.sheets) return;
+    const n = backsEl.childElementCount, y = stage.scrollTop, H = innerHeight;
+    const left = Math.round((stage.clientWidth - geometry.pw) / 2);
+    const first = Math.max(0, Math.floor((y - SHEET.edge + SHEET.gap) / geometry.pitchY));
+    const used = new Set();
+    for (let i = first; i < state.spreads && i < first + n; i++) {
+      const top = SHEET.edge + i * geometry.pitchY - y;
+      if (top >= H || top + geometry.sheetH <= 0) continue;
+      const el = backsEl.children[i % n];
+      used.add(el);
+      el.style.cssText = `display:block;left:${left}px;width:${geometry.pw}px;height:${geometry.sheetH}px;transform:translate3d(0,${top}px,0)`;
+    }
+    for (const el of backsEl.children) if (!used.has(el)) el.style.display = "none";
+  }
+
+  // The sheets view scrolls softly: the wheel, the keys and the ruler set where to go, and the
+  // page follows, covering a share of what is left on every frame.
+  let scrollGoal = null, scrollAt = 0, scrollFrame = 0, scrollTime = 0;
+  function scrollTo(y, soft) {
+    y = Math.max(0, Math.min(stage.scrollHeight - stage.clientHeight, y));
+    if (!soft) { cancelAnimationFrame(scrollFrame); scrollFrame = 0; scrollGoal = null; stage.scrollTop = y; placeBacks(); return; }
+    if (scrollGoal === null) { scrollAt = stage.scrollTop; scrollTime = performance.now(); }
+    scrollGoal = y;
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollStep);
+  }
+  function scrollStep(now) {
+    scrollFrame = 0;
+    if (scrollGoal === null) return;
+    const dt = Math.min(64, Math.max(1, now - scrollTime));
+    scrollTime = now;
+    // A share of what is left, but never slower than `crawl`: left to the share alone, the last
+    // few points take a fifth of a second at less than a screen pixel a frame, and since the page
+    // can only rest on whole screen pixels the text hops there unevenly (it looked like a shiver).
+    const left = scrollGoal - scrollAt, share = Math.abs(left) * (1 - Math.exp(-dt / SHEET.ease));
+    const move = Math.min(Math.abs(left), Math.max(share, (SHEET.crawl * dt) / 1000));
+    scrollAt += Math.sign(left) * move;
+    if (Math.abs(scrollGoal - scrollAt) < 0.25) { stage.scrollTop = scrollGoal; scrollGoal = null; placeBacks(); return; }
+    // (On whole screen pixels, so every frame's step is one the screen can show.)
+    const dpr = devicePixelRatio || 1;
+    stage.scrollTop = Math.round(scrollAt * dpr) / dpr;
+    placeBacks();
+    scrollFrame = requestAnimationFrame(scrollStep);
+  }
+  const scrollBy = (d) => scrollTo((scrollGoal === null ? stage.scrollTop : scrollGoal) + d, !lessMotion());
+  let scrollIdle = 0;
+  if (SHEETS) stage.addEventListener("scroll", () => {
+    if (!geometry) return;
+    placeBacks();
+    // The sheet at the window's middle is the one the ruler shows.
+    const n = Math.max(0, Math.min(state.spreads - 1, Math.floor((stage.scrollTop + innerHeight / 2 - SHEET.edge) / geometry.pitchY)));
+    if (n !== state.spread) { state.spread = n; drawProgress(); updateBookmark(); }
+    notePosition();
+    // The tools keep level with a selection as it goes by, at once (no easing while it scrolls).
+    root.classList.add("scrolling");
+    clearTimeout(scrollIdle);
+    scrollIdle = setTimeout(() => root.classList.remove("scrolling"), 160);
+    // (Only with something selected: placing them has the glass drawn again.)
+    if (sel) placeFloatie();
+    checkHover();
+  }, { passive: true });
+
   /** How many spreads the text takes, and which one holds `target`. */
   function countSpreads() {
-    if (!geometry) return;
+    if (!geometry || geometry.sheets) return;
     const flowLeft = flow.getBoundingClientRect().left;
     // The last column in use: where the last character of the text lies.
     const total = textNodes().reduce((a, n) => a + n.data.length, 0);
@@ -472,6 +728,7 @@
   function spreadOf(target) {
     const r = rectAt(target);
     if (!r) return 0;
+    if (geometry.sheets) return Math.max(0, Math.min(state.spreads - 1, Math.floor((r.top + r.height / 2 - page.getBoundingClientRect().top) / geometry.pitchY)));
     const flowLeft = flow.getBoundingClientRect().left;
     const column = Math.max(0, Math.floor((r.left - flowLeft + 1) / geometry.pitch));
     return Math.floor(column / step());
@@ -484,6 +741,11 @@
       and lies over the one that was open; going back, the open one slides down off the one
       before it. The frame goes with its page. */
   function showSpread(n, animate) {
+    // Sheets: the sheet's top comes to the window's (a little of the gap above it showing).
+    if (SHEETS) {
+      const to = Math.max(0, Math.min(state.spreads - 1, n));
+      return scrollTo(to === 0 ? 0 : SHEET.edge + to * geometry.pitchY - 16, animate && !lessMotion());
+    }
     finishSlide();
     const before = state.spread;
     state.spread = Math.max(0, Math.min(state.spreads - 1, n));
@@ -747,7 +1009,7 @@
 
   /** Puts the open spread in view: only the text moves, the page numbers stay where they are. */
   function placeFlow() {
-    if (!geometry) return;
+    if (!geometry || geometry.sheets) return;
     flow.style.width = geometry.width + "px";
     flow.style.transform = `translateX(${-state.spread * step() * geometry.pitch}px)`;
   }
@@ -760,6 +1022,19 @@
 
   /** The first character in view: that is where the reader is. */
   function visibleOffset() {
+    if (SHEETS) {
+      // The line at `readY` down the window, or the next one under it (the place may be a gap).
+      if (stage.scrollTop < 1) return 0;
+      const x = flow.getBoundingClientRect().left + 4, line = typeNow()[1];
+      for (let i = 0; i < 12; i++) {
+        const y = SHEET.readY + 12 + i * line;
+        const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+        const pos = !range && document.caretPositionFromPoint ? document.caretPositionFromPoint(x, y) : null;
+        const node = range ? range.startContainer : pos && pos.offsetNode;
+        if (node && node.nodeType === 3 && flow.contains(node)) return offsetOf(node, range ? range.startOffset : pos.offset);
+      }
+      return state.position;
+    }
     const vr = viewport.getBoundingClientRect();
     const x = vr.left + 2, y = vr.top + 4;
     const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
@@ -782,6 +1057,10 @@
 
   /** Goes to a place in the text: the spread that holds it. */
   function goTo(target) {
+    if (SHEETS) {
+      const r = target > 0 ? rectAt(target) : null;
+      return scrollTo(r ? stage.scrollTop + r.top - SHEET.readY : 0, false);
+    }
     countSpreads();
     showSpread(spreadOf(target), false);
   }
@@ -802,10 +1081,25 @@
   }
   addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea")) return;
+    if (typing()) return;   // the keys are the text's
+    // The tools: C the cursor, T type, H the highlighter (N will be notes, which are not built).
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
+      const pick = { c: "pointer", t: "type", h: "pen" }[e.key.toLowerCase()];
+      if (pick) { e.preventDefault(); return setTool(pick); }
+    }
     // Escape lets the selection go; with none, it puts the highlights away.
     if (e.key === "Escape") { if (sel) clearSelection(); else setMarking(false); closeComfort(); return; }
     if (!geometry) return;
     if (e.shiftKey && e.key.startsWith("Arrow")) return; // the selection's own keys
+    if (SHEETS) {
+      // Up and down by three lines, Space and Page Down by most of a window, left and right by the sheet.
+      const line = typeNow()[1], win = Math.round(innerHeight * 0.85);
+      const by = { ArrowDown: 3 * line, ArrowUp: -3 * line, PageDown: win, PageUp: -win, " ": e.shiftKey ? -win : win }[e.key];
+      if (by) { e.preventDefault(); scrollBy(by); }
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); showSpread(state.spread + (e.key === "ArrowRight" ? 1 : -1), true); }
+      else if (e.key === "Home" || e.key === "End") { e.preventDefault(); scrollTo(e.key === "Home" ? 0 : Infinity, !lessMotion()); }
+      return;
+    }
     if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key) || (e.key === " " && !e.shiftKey)) { e.preventDefault(); turn(1); }
     if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key) || (e.key === " " && e.shiftKey)) { e.preventDefault(); turn(-1); }
   });
@@ -815,10 +1109,11 @@
   // Anywhere in the window, not only over the page.
   addEventListener("wheel", (e) => {
     if (!geometry || e.ctrlKey) return;
-    if (e.target.closest && e.target.closest(".comfort")) return;
+    if (e.target.closest && e.target.closest(".comfort, .tune")) return;   // (.tune: a temporary panel of controls)
     e.preventDefault();
     const now = performance.now();
     const delta = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
+    if (SHEETS) return scrollBy(e.deltaY * (e.deltaMode === 1 ? typeNow()[1] : e.deltaMode === 2 ? innerHeight : 1));
     // Window: the scroll draws the turn out before it turns.
     if (geometry.single && !lessMotion()) return pullBy(delta);
     if (now - wheelQuietAt > 220) { wheelSum = 0; turnedThisPush = false; }
@@ -1163,23 +1458,27 @@
       middle. With something selected it shows the pen and its colours, and the pen (32 down the
       first pill) is level with the middle of the selection's first line. */
   function placeFloatie() {
-    const on = !!sel;
+    // (In the sheets view what can be done with a selection is in the pop-up over it, below: the
+    // floatie stays as it is at rest, where it is.)
+    const on = !!sel && !SHEETS;
     floatie.classList.toggle("selecting", on);
     floatie.querySelectorAll(".face-rest").forEach((f) => { f.inert = on; });
     floatie.querySelectorAll(".face-sel").forEach((f) => { f.inert = !on; });
-    const H = innerHeight, tall = on ? 176 + 12 + 60 : 160 + 12 + 60;
+    const H = innerHeight, tall = on ? 176 + 12 + 60 : 208;
     let top = (H - tall) / 2;
     // With something selected: its first colour (74 down: 20, the pen's 24, 20, half its own 20)
     // is level with the selection's first line, but it keeps 48 inside the plate's top and its
     // foot (Figma, Frames 73 and 74, 2472:4845 and 2472:4948).
     if (on && selBoxes.length) top = page.getBoundingClientRect().top + selBoxes[0].top + selBoxes[0].line / 2 - 74;
-    const pl = plateEl.getBoundingClientRect();
+    // (Sheets have no plate: the window's own top and foot.)
+    const pl = SHEETS ? { top: 0, bottom: H } : plateEl.getBoundingClientRect();
     const lo = Math.max(16, pl.top + 48), hi = Math.max(lo, Math.min(H - 16, pl.bottom - 48) - tall);
     floatie.style.top = Math.round(Math.max(lo, Math.min(hi, top))) + "px";
     const h = on && sel.hlId && state.highlights.find((x) => x.id === sel.hlId);
     floatie.querySelectorAll(".swatch").forEach((b) => b.setAttribute("aria-checked", String(!!h && b.dataset.c === (h.color || "sand"))));
     // The glass under the pills follows them.
     dispatchEvent(new Event("reader:floatie"));
+    placePopup();
   }
   function drawSelectionOnly() {
     drawHover();
@@ -1280,7 +1579,7 @@
 
   // Over the text: the sentence under the pointer.
   flow.addEventListener("pointermove", (e) => {
-    if (dragging || sweep) return;
+    if (dragging || sweep || tool === "type") return;
     const at = offsetAt(e.clientX, e.clientY);
     let s = at < 0 ? null : within(sentences, at);
     // Between paragraphs, and anywhere else in the text that is not a sentence, the last
@@ -1290,7 +1589,8 @@
   });
   flow.addEventListener("pointerleave", () => { if (hover) { hover = null; paint(); } });
   // A press in the text is a click on a sentence, not the start of the browser's own selection.
-  flow.addEventListener("mousedown", (e) => { if (e.button === 0) e.preventDefault(); });
+  // (With Type in hand it is the caret's, as in any text.)
+  flow.addEventListener("mousedown", (e) => { if (e.button === 0 && !editing) e.preventDefault(); });
   // Press, hold and move: the selection runs from the sentence pressed to the one under the
   // pointer, whole sentences, either way. (It starts once the pointer has moved 4; less is a click.)
   let sweep = null, swept = false;
@@ -1299,7 +1599,7 @@
   const penMark = () => { if (tool === "pen" && sel && !sel.hlId) colour(penColour); };
   flow.addEventListener("pointerdown", (e) => {
     swept = false;
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || tool === "type") return;
     const at = offsetAt(e.clientX, e.clientY);
     const from = at < 0 ? null : within(sentences, at);
     if (!from) return;
@@ -1324,6 +1624,7 @@
   });
   flow.addEventListener("click", (e) => {
     if (swept) { swept = false; return; }
+    if (tool === "type") return;
     const at = offsetAt(e.clientX, e.clientY);
     if (at < 0) { clearSelection(); setMarking(false); return; }
     if (sel && at >= sel.start && at < sel.end) return;
@@ -1334,7 +1635,7 @@
   });
   // (The press, not the mouse's own event: the progress bar keeps that one to itself.)
   document.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".flow, .sel-ui, .floatie, .comfort, .corner, .progress")) return;
+    if (e.target.closest(".flow, .sel-ui, .floatie, .popup, .comfort, .corner, .progress")) return;
     clearSelection(); setMarking(false);
   });
 
@@ -1501,20 +1802,289 @@
   floatie.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.tool) {
-      tool = b.dataset.tool;
-      floatie.querySelectorAll(".floatie-tool").forEach((t) => t.setAttribute("aria-pressed", String(t === b)));
-      root.classList.toggle("tool-pen", tool === "pen");
-      // Back to the pointer: the highlights go, and a selected one with them.
-      marking = false;
-      if (!showsMarks() && sel && sel.hlId) sel = null;
-      paint(); drawSelection();
-    } else if (b.classList.contains("swatch")) colour(b.dataset.c);
+    if (b.dataset.tool) setTool(b.dataset.tool);
+    else if (b.classList.contains("swatch")) colour(b.dataset.c);
     else if (b.classList.contains("floatie-delete") && sel) {
       if (sel.hlId) removeHighlight(sel.hlId);
       clearSelection();
     }
   });
+  // The pop-up over a selection (Figma, "Reader / Highlight Pop-up", 2499:5225; the sheets view):
+  // a black pill, 10 above the selection's first line (below its last where there is no room
+  // above). What is in it is this list, in order, and nothing else: to add, remove or reorder,
+  // change the list. A colour highlights the selection, or changes the highlight's colour; the
+  // colour it already has takes the highlight away. An action with nothing in POPUP_DO is drawn
+  // and does nothing yet.
+  const POPUP = [
+    { colours: ["amber", "coral", "mint", "sky", "lilac"] },
+    { divider: true },
+    { id: "note", label: "Save as note", icon: "note" },
+    { id: "voice", label: "Talk to AI", icon: "microphone" },
+  ];
+  const POPUP_DO = {};   // id: (sel) => { ... }
+  const popup = Object.assign(document.createElement("div"), { className: "popup" });
+  popup.setAttribute("role", "toolbar");
+  popup.setAttribute("aria-label", "Selection");
+  for (const item of POPUP) {
+    if (item.divider) popup.append(Object.assign(document.createElement("span"), { className: "popup-divider" }));
+    else if (item.colours) {
+      const group = Object.assign(document.createElement("div"), { className: "popup-colours" });
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-label", "Highlight colour");
+      for (const c of item.colours) {
+        const b = Object.assign(document.createElement("button"), { type: "button", className: "popup-colour" });
+        b.dataset.c = c;
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-label", c[0].toUpperCase() + c.slice(1));
+        b.append(Object.assign(document.createElement("img"), { src: `media/popup/${c}.svg`, alt: "", width: 28, height: 30, draggable: false }));
+        group.append(b);
+      }
+      popup.append(group);
+    } else {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "popup-action" });
+      b.dataset.id = item.id;
+      b.setAttribute("aria-label", item.label);
+      b.title = item.label + (POPUP_DO[item.id] ? "" : " (not yet)");
+      b.append(Object.assign(document.createElement("img"), { src: `media/popup/${item.icon}.svg`, alt: "", width: 16, height: 16, draggable: false }));
+      popup.append(b);
+    }
+  }
+  if (SHEETS) stage.after(popup);
+  // (A press on it does not let the selection go.)
+  popup.addEventListener("mousedown", (e) => e.preventDefault());
+  popup.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !sel) return;
+    if (b.dataset.c) {
+      const h = sel.hlId && state.highlights.find((x) => x.id === sel.hlId);
+      colour(h && h.color === b.dataset.c ? "" : b.dataset.c);
+    } else if (POPUP_DO[b.dataset.id]) POPUP_DO[b.dataset.id](sel);
+  });
+  function placePopup() {
+    if (!SHEETS) return;
+    const show = !!sel && !dragging && selBoxes.length > 0 && tool !== "type";
+    popup.classList.toggle("on", show);
+    popup.inert = !show;
+    if (!show) return;
+    const h = sel.hlId && state.highlights.find((x) => x.id === sel.hlId);
+    popup.querySelectorAll(".popup-colour").forEach((b) => b.setAttribute("aria-checked", String(!!h && b.dataset.c === h.color)));
+    const pr = selBack.getBoundingClientRect(), first = selBoxes[0], last = selBoxes[selBoxes.length - 1];
+    const w = popup.offsetWidth, tall = popup.offsetHeight, GAP = 10;
+    let top = pr.top + first.top - GAP - tall;
+    if (top < 12) top = Math.min(innerHeight - 12 - tall, Math.max(12, pr.top + last.top + last.line + GAP));
+    const mid = pr.left + (first.left + first.right) / 2;
+    popup.style.left = Math.round(Math.max(12, Math.min(innerWidth - 12 - w, mid - w / 2))) + "px";
+    popup.style.top = Math.round(top) + "px";
+  }
+
+  /** Takes a tool in hand (the floatie's buttons, and the keys C, T and H). */
+  function setTool(name) {
+    if (name === tool) return;
+    tool = name;
+    floatie.querySelectorAll(".floatie-tool").forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.tool === tool)));
+    root.classList.toggle("tool-pen", tool === "pen");
+    root.classList.toggle("tool-type", tool === "type");
+    // Back to the pointer: the highlights go, and a selected one with them. Type lets any selection go.
+    marking = false;
+    if (tool === "type") { sel = null; hover = null; dragging = null; }
+    else if (!showsMarks() && sel && sel.hlId) sel = null;
+    setEditing(tool === "type" && SHEETS);
+    paint(); drawSelection();
+  }
+
+  // ---- Type: the text is edited in place (the sheets view) ---------------------------------------
+  // With Type in hand the text takes a caret and is typed into like any text. Nothing the browser
+  // would do to the page is let through: every change it asks for (a letter, a deletion, a new
+  // paragraph, a paste, a correction) is made here, to the piece itself (its title and its
+  // paragraphs, as plain text), and the page is drawn again from that, the caret put back. So the
+  // page never holds anything the piece does not. Highlights, the bookmark and the place being
+  // read keep to their words as the text before them grows or shrinks. What is changed is kept
+  // in this browser (reader.text.<piece>).
+  let editing = false;
+  const typing = () => editing && document.activeElement === flow;
+  const blocks = () => [piece.title, ...piece.paragraphs];            // 0 is the title
+  const blockEls = () => [flow.querySelector("h1"), ...flow.querySelectorAll("p")];
+  function setEditing(on) {
+    if (on === editing) return;
+    editing = on;
+    if (on) { flow.contentEditable = "true"; flow.spellcheck = false; return; }
+    flow.removeAttribute("contenteditable");
+    flow.blur();
+    // Paragraphs left empty go.
+    if (piece.paragraphs.some((p) => !p.trim()) && piece.paragraphs.some((p) => p.trim())) {
+      const B = blocks();
+      for (let i = B.length - 1; i > 0; i--) if (!B[i].trim()) { moveMarks(placeOf({ b: i, o: 0 }, B), placeOf({ b: i, o: B[i].length }, B), 0); B.splice(i, 1); }
+      commit(B, null);
+    }
+    undone.length = redone.length = 0;
+  }
+  /** A place in the page as a block and a count of characters into it. */
+  function locate(node, offset) {
+    const els = blockEls(), B = blocks();
+    const el = (node.nodeType === 3 ? node.parentElement : node).closest("p, h1");
+    if (el && flow.contains(el) && els.includes(el)) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      try { r.setEnd(node, offset); } catch { return { b: els.indexOf(el), o: 0 }; }
+      const b = els.indexOf(el);
+      return { b, o: Math.min(r.toString().length, B[b].length) };
+    }
+    // Between blocks: the start of the next one, or the end of the text.
+    const r = document.createRange();
+    try { r.setStart(node, offset); } catch { return { b: B.length - 1, o: B[B.length - 1].length }; }
+    r.collapse(true);
+    const b = els.findIndex((x) => r.comparePoint(x, 0) >= 0);
+    return b < 0 ? { b: B.length - 1, o: B[B.length - 1].length } : { b, o: 0 };
+  }
+  /** The same place as a count over the whole text (what highlights and the bookmark are kept as). */
+  const placeOf = (at, B) => B.slice(0, at.b).reduce((n, t) => n + t.length, 0) + at.o;
+  function setCaret(at) {
+    const el = blockEls()[at.b];
+    if (!el) return;
+    const r = document.createRange();
+    let left = at.o, put = false;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (left <= n.data.length) { r.setStart(n, left); put = true; break; }
+      left -= n.data.length;
+    }
+    if (!put) r.setStart(el, 0);
+    r.collapse(true);
+    const s = getSelection();
+    s.removeAllRanges(); s.addRange(r);
+    // The caret stays in the window.
+    const box = r.getClientRects()[0] || el.getBoundingClientRect();
+    if (box.bottom > innerHeight - 64) scrollTo(stage.scrollTop + box.bottom - (innerHeight - 160), false);
+    else if (box.top < 64) scrollTo(stage.scrollTop + box.top - 160, false);
+  }
+  /** The text from `from` to `to` (places over the whole text) has become `n` characters: what
+      was marked after it moves by the difference, what was marked inside it closes up. */
+  function moveMarks(from, to, n) {
+    const d = n - (to - from);
+    if (!d && from === to) return;
+    const start = (x) => (x < from ? x : x >= to ? x + d : from + n);
+    const end = (x) => (x <= from ? x : x >= to ? x + d : from);
+    state.highlights = state.highlights.map((h) => ({ ...h, start: start(h.start), end: end(h.end) })).filter((h) => h.end > h.start);
+    if (state.bookmark !== null) state.bookmark = start(state.bookmark);
+    state.position = start(state.position);
+  }
+  // What can be taken back: the piece, its marks and the caret, as they were before each change
+  // (a run of typing counts as one).
+  const undone = [], redone = [];
+  let lastKind = "", lastAt = 0;
+  const snapshot = (caret) => ({ B: blocks(), hl: state.highlights.map((h) => ({ ...h })), bookmark: state.bookmark, caret });
+  function remember(kind, caret) {
+    const now = Date.now(), run = kind === "insertText" && lastKind === kind && now - lastAt < 1200;
+    lastKind = kind; lastAt = now;
+    if (run) return;
+    undone.push(snapshot(caret));
+    if (undone.length > 300) undone.shift();
+    redone.length = 0;
+  }
+  function restore(from, to) {
+    const was = from.pop();
+    if (!was) return;
+    const s = getSelection();
+    to.push(snapshot(s.rangeCount ? locate(s.anchorNode, s.anchorOffset) : null));
+    state.highlights = was.hl; state.bookmark = was.bookmark;
+    lastKind = "";
+    commit(was.B, was.caret);
+  }
+  /** Makes the piece `B` (title, then paragraphs), keeps it, draws the page again and puts the caret at `caret`. */
+  function commit(B, caret) {
+    piece.title = B[0];
+    piece.paragraphs = B.length > 1 ? B.slice(1) : [""];
+    store.set("text." + pieceId, { title: piece.title, paragraphs: piece.paragraphs });
+    store.set("hl." + pieceId, state.highlights);
+    store.set("bookmark." + pieceId, state.bookmark);
+    render();
+    layout();
+    if (caret && editing) setCaret(caret);
+  }
+  /** Puts `text` in place of what lies between two places. A line break in it starts a paragraph
+      (as in pasted text); BREAK stands for a break inside the paragraph: the next line, no gap. */
+  const BREAK = "\u2028";
+  function edit(a, c, text, kind) {
+    const B = blocks();
+    if (a.b > c.b || (a.b === c.b && a.o > c.o)) [a, c] = [c, a];
+    // The title is one block of its own: it does not run into the text, or break in two.
+    if (a.b === 0 && c.b > 0) c = { b: 0, o: B[0].length };
+    let parts = text.replace(/\r\n?/g, "\n").split(/\n+/);
+    if (a.b === 0) parts = [parts.join(" ").replaceAll(BREAK, " ")];
+    parts = parts.map((x) => x.replaceAll(BREAK, "\n"));
+    if (parts.length === 1 && !parts[0] && a.b === c.b && a.o === c.o) return;
+    remember(kind, a);
+    const head = B[a.b].slice(0, a.o), tail = B[c.b].slice(c.o), last = parts[parts.length - 1];
+    moveMarks(placeOf(a, B), placeOf(c, B), parts.join("").length);
+    B.splice(a.b, c.b - a.b + 1, ...(parts.length === 1 ? [head + last + tail] : [head + parts[0], ...parts.slice(1, -1), last + tail]));
+    commit(B, { b: a.b + parts.length - 1, o: (parts.length === 1 ? head.length : 0) + last.length });
+  }
+  flow.addEventListener("beforeinput", (e) => {
+    if (!editing) return;
+    // (Text being composed, as with an accent or an input method, is the browser's until it is done.)
+    if (e.isComposing || e.inputType === "insertCompositionText") return;
+    e.preventDefault();
+    const t = e.inputType;
+    if (t.startsWith("history") || t.startsWith("format")) return;
+    const s = getSelection(), ranges = e.getTargetRanges ? e.getTargetRanges() : [];
+    const r = ranges[0] || (s.rangeCount ? s.getRangeAt(0) : null);
+    if (!r) return;
+    let a = locate(r.startContainer, r.startOffset), c = locate(r.endContainer, r.endOffset);
+    if (t.startsWith("delete")) {
+      // Nothing selected and nothing named to delete: the letter before the caret, or after it;
+      // at a paragraph's edge, the break (the two become one).
+      if (a.b === c.b && a.o === c.o) {
+        const B = blocks(), back = !t.includes("Forward");
+        if (back && a.o > 0) a = { b: a.b, o: a.o - (/[\uDC00-\uDFFF]/.test(B[a.b][a.o - 1]) && a.o > 1 ? 2 : 1) };
+        else if (back && a.b > 1) a = { b: a.b - 1, o: B[a.b - 1].length };
+        else if (!back && c.o < B[c.b].length) c = { b: c.b, o: c.o + (/[\uD800-\uDBFF]/.test(B[c.b][c.o]) ? 2 : 1) };
+        else if (!back && c.b > 0 && c.b < B.length - 1) c = { b: c.b + 1, o: 0 };
+        else return;
+      }
+      return edit(a, c, "", t);
+    }
+    // (Return itself is taken at the key, below; this is for a break that comes another way.)
+    if (t === "insertParagraph" || t === "insertLineBreak") return edit(a, c, BREAK, t);
+    if (t.startsWith("insert")) {
+      const text = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+      return edit(a, c, text, t);
+    }
+  });
+  // Composed text is read back from the page once it is done.
+  flow.addEventListener("compositionend", () => {
+    if (!editing) return;
+    const s = getSelection();
+    if (!s.rangeCount) return;
+    const el = (s.anchorNode.nodeType === 3 ? s.anchorNode.parentElement : s.anchorNode).closest("p, h1");
+    const b = el ? blockEls().indexOf(el) : -1;
+    if (b < 0) return;
+    const B = blocks(), now = el.textContent;
+    const upTo = document.createRange();
+    upTo.selectNodeContents(el);
+    upTo.setEnd(s.anchorNode, s.anchorOffset);
+    remember("compose", { b, o: Math.min(B[b].length, upTo.toString().length) });
+    moveMarks(placeOf({ b, o: 0 }, B), placeOf({ b, o: B[b].length }, B), now.length);
+    B[b] = now;
+    commit(B, { b, o: Math.min(now.length, upTo.toString().length) });
+  });
+  flow.addEventListener("keydown", (e) => {
+    if (!editing) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) restore(redone, undone); else restore(undone, redone); }
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") { e.preventDefault(); restore(redone, undone); }
+    else if (e.key === "Tab") e.preventDefault();
+    // Return goes to the next line, inside the paragraph; with Command (or Control), it starts a
+    // new paragraph, a line's gap below.
+    else if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      const s = getSelection();
+      if (!s.rangeCount) return;
+      const r = s.getRangeAt(0), para = e.metaKey || e.ctrlKey;
+      edit(locate(r.startContainer, r.startOffset), locate(r.endContainer, r.endOffset), para ? "\n" : BREAK, para ? "insertParagraph" : "insertLineBreak");
+    }
+    // Escape leaves the text (the tool stays in hand; C, H and T work again).
+    else if (e.key === "Escape") { e.preventDefault(); flow.blur(); getSelection().removeAllRanges(); }
+  });
+
   // The text moves under the selection when it is laid out again.
   addEventListener("reader:layout", () => { if (sel) paint(); drawSelection(); });
 
@@ -1524,7 +2094,7 @@
   addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     // (A size the reader did not choose follows the window.)
-    resizeTimer = setTimeout(() => keepPlace(() => { if (!sizeChosen()) state.sizeIndex = autoSize(); }), 80);
+    resizeTimer = setTimeout(() => keepPlace(() => { if (!SHEETS && !sizeChosen()) state.sizeIndex = autoSize(); }), 80);
   });
 
   async function start() {
