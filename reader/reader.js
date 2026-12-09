@@ -60,6 +60,9 @@
   };
   // The text size when the reader has not chosen one: the frame's 20/32, or one step down (18/29)
   // on a smaller laptop's screen (a window under 900 tall or under 1280 wide).
+  // Window's frame keeps this far from the window's top and foot: 56, or 48 on a 15 inch
+  // laptop's screen (a window under 1050 tall), or 32 on a 13 inch one's (under 860 tall).
+  const frameGap = () => (innerHeight < 860 ? 32 : innerHeight < 1050 ? 48 : M.single.minTop);
   const autoSize = () => (innerHeight < 900 || innerWidth < 1280 ? 1 : 2);
   const sizeChosen = () => !!params.get("size") || store.get("size", null) !== null;
   const state = {
@@ -381,7 +384,7 @@
     // In Window the frame keeps 56 from the window's top and foot, and is never taller than 1054.
     const tallest = single ? M.single.maxH : M.plate.h;
     const pw = Math.round(Math.min(widest, Math.max(0, W - 2 * M.plate.minSide)));
-    const ph = Math.round(Math.min(tallest, Math.max(0, H - 2 * (single ? M.single.minTop : M.plate.minTop))));
+    const ph = Math.round(Math.min(tallest, Math.max(0, H - 2 * (single ? frameGap() : M.plate.minTop))));
     const px = Math.round((W - pw) / 2), py = Math.round((H - ph) / 2);
     Object.assign(plateEl.style, { left: px + "px", top: py + "px", width: pw + "px", height: ph + "px" });
     const pg = { x: px + M.rim, y: py + M.rim, w: pw - 2 * M.rim, h: ph - 2 * M.rim };
